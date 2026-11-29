@@ -465,10 +465,8 @@ ggplot(cor_x_long, aes(var1, var2, fill = r)) +
 
 ## Padrões que orientam o modelo
 
-  * A exploratória aponta uma especificação linear nas variáveis originais como ponto de partida;
   * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria;
-  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo: o efeito de cada uma, mantidas as demais constantes, ainda não foi estimado;
+  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo;
   * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
-  * Horas de estudo, frequência, horas de sono, sessões de tutoria e o indicador de atividades são inteiros e entram no modelo como numéricos;
   * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
   * Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
