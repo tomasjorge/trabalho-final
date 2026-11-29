@@ -1,9 +1,95 @@
 ---
-title: "trabalho"
-author: "Tomas Jorge"
-date: "2026-11-27"
-output: html_document
+title: "Trabalho Final — Análise de Regressão"
+subtitle: "Fatores Associados ao Índice de Desempenho Acadêmico de Estudantes"
+author:
+  - "Gabriel Alencastro, Matias Machado, Samuel Manata, Tomás Jorge"
+date: "`r format(Sys.Date(), '%d/%m/%Y')`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    highlight: tango
+    number_sections: true
+  pdf_document:
+    toc: true
+    number_sections: true
 ---
 
-# Base de dados
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  warning = FALSE,
+  message = FALSE,
+  fig.align = "center",
+  fig.width = 8,
+  fig.height = 5
+)
+```
 
+# Definição do Problema
+
+O desempenho acadêmico de estudantes é influenciado por uma combinação de hábitos de estudo, rotina diária e histórico escolar. Compreender como esses fatores se relacionam quantitativamente com o rendimento estudantil permite identificar quais comportamentos exercem maior impacto prático nos resultados finais e auxiliam no planejamento de estratégias educacionais.
+
+**Objetivo da Análise:**  
+Ajustar e avaliar um modelo de regressão linear múltipla para explicar e predizer o **Índice de Desempenho (`Performance Index`)** de estudantes a partir de cinco variáveis explicativas relacionadas à rotina acadêmica e pessoal: **horas de estudo (`Hours Studied`)**, **notas anteriores (`Previous Scores`)**, **participação em atividades extracurriculares (`Extracurricular Activities`)**, **horas de sono (`Sleep Hours`)** e **quantidade de provas simuladas praticadas (`Sample Question Papers Practiced`)**. Busca-se verificar a significância estatística de cada fator, avaliar possíveis interações ou transformações necessárias e validar as suposições clássicas do modelo linear[cite: 1].
+
+## Configuração Inicial e Carregamento dos Dados
+
+```{r carregamento-dados}
+# Carregamento dos pacotes necessários
+pacotes <- c("tidyverse", "knitr", "kableExtra")
+novos_pacotes <- pacotes[!(pacotes %in% installed.packages()[, "Package"])]
+if (length(novos_pacotes)) install.packages(novos_pacotes)
+
+library(tidyverse)
+library(knitr)
+
+# Importação do banco de dados
+# Certifique-se de que o arquivo "Student_Performance.csv" esteja na mesma pasta deste .Rmd
+dados_brutos <- read_csv("Student_Performance.csv", show_col_types = FALSE)
+
+# Padronização dos nomes e tipos das variáveis para a modelagem
+dados <- dados_brutos %>%
+  rename(
+    horas_estudo           = `Hours Studied`,
+    notas_anteriores       = `Previous Scores`,
+    ativ_extracurriculares = `Extracurricular Activities`,
+    horas_sono             = `Sleep Hours`,
+    provas_praticadas      = `Sample Question Papers Practiced`,
+    indice_desempenho      = `Performance Index`
+  ) %>%
+  mutate(
+    # Define "No" como categoria de referência para facilitar a interpretação do coeficiente
+    ativ_extracurriculares = factor(ativ_extracurriculares, levels = c("No", "Yes"))
+  )
+```
+
+## Estrutura do Conjunto de Dados
+
+O conjunto de dados contém **`r nrow(dados)` observações** e **`r ncol(dados)` variáveis**, sendo uma variável resposta e cinco variáveis explicativas[cite: 1]:
+
+* **Variável Resposta ($Y$):** `indice_desempenho` (*Performance Index* — escala contínua de 10 a 100).
+* **Variáveis Explicativas ($X_1, \dots, X_5$):**
+  * `horas_estudo`: total de horas dedicadas ao estudo (numérica).
+  * `notas_anteriores`: pontuação obtida em avaliações prévias (numérica).
+  * `ativ_extracurriculares`: participação em atividades extracurriculares (categórica binária: *No* = referência, *Yes*).
+  * `horas_sono`: média diária de horas dormidas (numérica).
+  * `provas_praticadas`: número de provas anteriores/simulados resolvidos (numérica)[cite: 1].
+
+```{r inspecao-inicial}
+glimpse(dados)
+
+head(dados, 6) %>%
+  kable(
+    caption = "Primeiras 6 observações do banco de dados padronizado",
+    col.names = c(
+      "Horas de Estudo",
+      "Notas Anteriores",
+      "Ativ. Extracurriculares",
+      "Horas de Sono",
+      "Provas Praticadas",
+      "Índice de Desempenho"
+    )
+  )
+```
