@@ -1,6 +1,6 @@
 ---
 title: "Trabalho Final — Análise de Regressão"
-subtitle: "Fatores Associados ao Índice de Desempenho Acadêmico de Estudantes"
+subtitle: "Fatores Associados à Nota no Exame de Estudantes"
 author:
   - "Gabriel Alencastro, Matias Machado, Samuel Manata, Tomás Jorge"
 date: "`r format(Sys.Date(), '%d/%m/%Y')`"
@@ -27,69 +27,467 @@ knitr::opts_chunk$set(
 )
 ```
 
-# Definição do Problema
+# Definição do problema
 
-O desempenho acadêmico de estudantes é influenciado por uma combinação de hábitos de estudo, rotina diária e histórico escolar. Compreender como esses fatores se relacionam quantitativamente com o rendimento estudantil permite identificar quais comportamentos exercem maior impacto prático nos resultados finais e auxiliam no planejamento de estratégias educacionais.
+O desempenho acadêmico de estudantes é resultado da combinação de hábitos de estudo, frequência às aulas e rotina diária. Quantificar essa associação ajuda a distinguir quais fatores acompanham, na prática, uma nota mais alta e mais baixa.
 
-**Objetivo da Análise:**  
-Ajustar e avaliar um modelo de regressão linear múltipla para explicar e predizer o **Índice de Desempenho (`Performance Index`)** de estudantes a partir de cinco variáveis explicativas relacionadas à rotina acadêmica e pessoal: **horas de estudo (`Hours Studied`)**, **notas anteriores (`Previous Scores`)**, **participação em atividades extracurriculares (`Extracurricular Activities`)**, **horas de sono (`Sleep Hours`)** e **quantidade de provas simuladas praticadas (`Sample Question Papers Practiced`)**. Busca-se verificar a significância estatística de cada fator, avaliar possíveis interações ou transformações necessárias e validar as suposições clássicas do modelo linear[cite: 1].
+O interesse deste trabalho é explicar e prever a **nota no exame** a partir de seis variáveis:
 
-## Configuração Inicial e Carregamento dos Dados
+  * horas de estudo;
+  * frequência às aulas (%);
+  * participação em atividades extracurriculares;
+  * horas de sono;
+  * quantidade de sessões de tutoria;
+  * atividade física (horas por semana).
+
+A formulação pretendida trata a participação em atividades extracurriculares como indicador binário:
+
+$$
+Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3 + \beta_4 X_4 + \beta_5 X_5 + \beta_6 X_6 + \varepsilon,
+$$
+
+em que $Y$ é a nota no exame, $X_1$ as horas de estudo, $X_2$ a frequência às aulas, $X_3$ vale 1 se o estudante participa de atividades extracurriculares e 0 caso contrário, $X_4$ as horas de sono, $X_5$ o número de sessões de tutoria, $X_6$ as horas semanais de atividade física e $\varepsilon$ o erro aleatório.
+
+# Descrição do conjunto de dados
+
+## Fonte
+
+Os dados são o conjunto *Student Performance Factors*, disponível no Kaggle (arquivo `Student_Performance.csv`). Cada linha corresponde a um estudante e reúne 19 características e a nota final no exame. Neste trabalho são usadas apenas as seis explicativas descritas acima e a nota no exame.
+
+## Carregamento e tratamentos
 
 ```{r carregamento-dados}
-# Carregamento dos pacotes necessários
 pacotes <- c("tidyverse", "knitr", "kableExtra")
 novos_pacotes <- pacotes[!(pacotes %in% installed.packages()[, "Package"])]
 if (length(novos_pacotes)) install.packages(novos_pacotes)
 
 library(tidyverse)
 library(knitr)
+library(kableExtra)
 
-# Importação do banco de dados
-# Certifique-se de que o arquivo "Student_Performance.csv" esteja na mesma pasta deste .Rmd
-dados_brutos <- read_csv("Student_Performance.csv", show_col_types = FALSE)
+dados_completos <- read_csv("Student_Performance.csv", show_col_types = FALSE)
 
-# Padronização dos nomes e tipos das variáveis para a modelagem
+dados_brutos <- dados_completos %>%
+  select(
+    Hours_Studied, Attendance, Extracurricular_Activities,
+    Sleep_Hours, Tutoring_Sessions, Physical_Activity, Exam_Score
+  )
+
 dados <- dados_brutos %>%
   rename(
-    horas_estudo           = `Hours Studied`,
-    notas_anteriores       = `Previous Scores`,
-    ativ_extracurriculares = `Extracurricular Activities`,
-    horas_sono             = `Sleep Hours`,
-    provas_praticadas      = `Sample Question Papers Practiced`,
-    indice_desempenho      = `Performance Index`
+    horas_estudo           = Hours_Studied,
+    frequencia             = Attendance,
+    ativ_extracurriculares = Extracurricular_Activities,
+    horas_sono             = Sleep_Hours,
+    sessoes_tutoria        = Tutoring_Sessions,
+    ativ_fisica            = Physical_Activity,
+    nota_exame             = Exam_Score
   ) %>%
   mutate(
-    # Define "No" como categoria de referência para facilitar a interpretação do coeficiente
-    ativ_extracurriculares = factor(ativ_extracurriculares, levels = c("No", "Yes"))
+    ativ_extracurriculares = if_else(ativ_extracurriculares == "Yes", 1L, 0L)
   )
+
+n_ausentes <- sum(is.na(dados_brutos))
+n_duplicatas <- sum(duplicated(dados_brutos))
+
+# Notas acima de 100 excedem o máximo da escala e são tratadas como erro de registro
+n_nota_acima_100 <- sum(dados$nota_exame > 100)
+dados <- dados %>% filter(nota_exame <= 100)
 ```
 
-## Estrutura do Conjunto de Dados
+Tratamentos aplicados:
 
-O conjunto de dados contém **`r nrow(dados)` observações** e **`r ncol(dados)` variáveis**, sendo uma variável resposta e cinco variáveis explicativas[cite: 1]:
+  * Participação em atividades extracurriculares transformada em variável binária (1 = sim, 0 = não); o coeficiente dessa coluna passa a medir a diferença de nota entre os dois grupos;
+  * A variável de notas anteriores (`Previous_Scores`) foi retirada da análise e substituída por frequência às aulas (`Attendance`) e atividade física (`Physical_Activity`); a decisão sobre qual das duas permanece no modelo final fica para depois;
+  * O arquivo original tem `r ncol(dados_completos)` colunas e `r nrow(dados_completos)` linhas;
+  * Entre as sete colunas usadas há `r n_ausentes` valores ausentes e `r n_duplicatas` linhas duplicadas; como não há identificadores dos alunos, as duplicatas não são removidas;
+  * `r n_nota_acima_100` registro com nota no exame acima de 100 foi removido: a nota excede o máximo da escala, e o valor é incompatível com os demais (a segunda maior nota é 100), o que indica erro de registro;
+  * Outras notas altas (99 e 100) são mantidas, por estarem dentro da escala e formarem a cauda natural da distribuição;
+  * Horas de estudo têm dois valores isolados (43 e 44, contra 39 como terceiro maior), mantidos por serem plausíveis.
 
-* **Variável Resposta ($Y$):** `indice_desempenho` (*Performance Index* — escala contínua de 10 a 100).
-* **Variáveis Explicativas ($X_1, \dots, X_5$):**
-  * `horas_estudo`: total de horas dedicadas ao estudo (numérica).
-  * `notas_anteriores`: pontuação obtida em avaliações prévias (numérica).
-  * `ativ_extracurriculares`: participação em atividades extracurriculares (categórica binária: *No* = referência, *Yes*).
-  * `horas_sono`: média diária de horas dormidas (numérica).
-  * `provas_praticadas`: número de provas anteriores/simulados resolvidos (numérica)[cite: 1].
+## Quantidade de observações e variáveis
 
-```{r inspecao-inicial}
+O conjunto tratado tem **`r nrow(dados)` observações** e **`r ncol(dados)` variáveis**: uma resposta e seis explicativas.
+
+```{r tabela-variaveis, echo=FALSE}
+rotulo_faixa <- function(x) {
+  paste0(min(x, na.rm = TRUE), " a ", max(x, na.rm = TRUE))
+}
+
+tibble(
+  original = c(
+    "Hours_Studied",
+    "Attendance",
+    "Extracurricular_Activities",
+    "Sleep_Hours",
+    "Tutoring_Sessions",
+    "Physical_Activity",
+    "Exam_Score"
+  ),
+  nome = c(
+    "horas_estudo",
+    "frequencia",
+    "ativ_extracurriculares",
+    "horas_sono",
+    "sessoes_tutoria",
+    "ativ_fisica",
+    "nota_exame"
+  ),
+  papel = c(
+    "Explicativa", "Explicativa", "Explicativa",
+    "Explicativa", "Explicativa", "Explicativa", "Resposta"
+  ),
+  tipo = c(
+    "Numérica discreta (horas)",
+    "Numérica discreta (%)",
+    "Binária (0 = não, 1 = sim)",
+    "Numérica discreta (horas)",
+    "Numérica discreta (contagem)",
+    "Numérica discreta (horas por semana)",
+    "Numérica discreta (inteira)"
+  ),
+  amplitude = c(
+    rotulo_faixa(dados$horas_estudo),
+    rotulo_faixa(dados$frequencia),
+    rotulo_faixa(dados$ativ_extracurriculares),
+    rotulo_faixa(dados$horas_sono),
+    rotulo_faixa(dados$sessoes_tutoria),
+    rotulo_faixa(dados$ativ_fisica),
+    rotulo_faixa(dados$nota_exame)
+  )
+) %>%
+  kable(
+    col.names = c("Nome original", "Nome no relatório", "Papel", "Tipo", "Amplitude")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r inspecao-inicial, echo=FALSE}
 glimpse(dados)
 
 head(dados, 6) %>%
   kable(
-    caption = "Primeiras 6 observações do banco de dados padronizado",
+    caption = "Primeiras 6 observações do banco padronizado",
     col.names = c(
-      "Horas de Estudo",
-      "Notas Anteriores",
-      "Ativ. Extracurriculares",
-      "Horas de Sono",
-      "Provas Praticadas",
-      "Índice de Desempenho"
+      "Horas de estudo",
+      "Frequência (%)",
+      "Ativ. extracurriculares",
+      "Horas de sono",
+      "Sessões de tutoria",
+      "Atividade física",
+      "Nota no exame"
     )
-  )
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
 ```
+
+# Análise exploratória dos dados
+
+## Medidas descritivas e distribuições
+
+As variáveis numéricas são resumidas abaixo.
+
+  * A nota no exame (já sem o registro acima de 100) varia de 55 a 100, concentrada em torno de 67, com média próxima da mediana e cauda à direita;
+  * Horas de estudo variam de 1 a 44, com média e mediana próximas de 20;
+  * A frequência às aulas varia de 60% a 100%;
+  * Horas de sono, sessões de tutoria e atividade física assumem poucos valores inteiros;
+  * A média do indicador binário de atividades extracurriculares é a proporção de estudantes que participam (cerca de 60%).
+
+```{r medidas-descritivas, echo=FALSE}
+rotulos_num <- c(
+  nota_exame = "Nota no exame",
+  horas_estudo = "Horas de estudo",
+  frequencia = "Frequência (%)",
+  ativ_extracurriculares = "Atividades extracurriculares (0/1)",
+  horas_sono = "Horas de sono",
+  sessoes_tutoria = "Sessões de tutoria",
+  ativ_fisica = "Atividade física (h/semana)"
+)
+
+dados %>%
+  select(all_of(names(rotulos_num))) %>%
+  pivot_longer(everything(), names_to = "variavel", values_to = "valor") %>%
+  mutate(variavel = factor(variavel, levels = names(rotulos_num), labels = rotulos_num)) %>%
+  group_by(variavel) %>%
+  summarise(
+    n = n(),
+    media = mean(valor),
+    desvio = sd(valor),
+    mediana = median(valor),
+    minimo = min(valor),
+    maximo = max(valor),
+    .groups = "drop"
+  ) %>%
+  kable(
+    digits = 2,
+    caption = "Medidas descritivas das variáveis numéricas",
+    col.names = c("Variável", "n", "Média", "Desvio padrão", "Mediana", "Mínimo", "Máximo")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r hist-indice, echo=FALSE}
+ggplot(dados, aes(nota_exame)) +
+  geom_histogram(bins = 30, fill = "#2c3e50", color = "white") +
+  labs(
+    title = "Distribuição da nota no exame",
+    x = "Nota no exame",
+    y = "Frequência"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r hist-horas-frequencia, fig.height=4, echo=FALSE}
+dados %>%
+  select(horas_estudo, frequencia) %>%
+  pivot_longer(everything(), names_to = "variavel", values_to = "valor") %>%
+  mutate(
+    variavel = factor(
+      variavel,
+      levels = c("horas_estudo", "frequencia"),
+      labels = c("Horas de estudo", "Frequência (%)")
+    )
+  ) %>%
+  ggplot(aes(valor)) +
+  geom_histogram(binwidth = 1, boundary = 0, fill = "#1a5276", color = "white") +
+  facet_wrap(~ variavel, scales = "free") +
+  scale_x_continuous(breaks = scales::breaks_width(5)) +
+  labs(
+    title = "Distribuição de horas de estudo e frequência",
+    x = "Valor",
+    y = "Frequência"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r barras-discretas, fig.height=6, echo=FALSE}
+rotulos_disc <- c(
+  ativ_extracurriculares = "Atividades extracurriculares (0/1)",
+  horas_sono = "Horas de sono",
+  sessoes_tutoria = "Sessões de tutoria",
+  ativ_fisica = "Atividade física (h/semana)"
+)
+
+dados %>%
+  select(all_of(names(rotulos_disc))) %>%
+  pivot_longer(everything(), names_to = "variavel", values_to = "valor") %>%
+  mutate(variavel = factor(variavel, levels = names(rotulos_disc), labels = rotulos_disc)) %>%
+  ggplot(aes(factor(valor))) +
+  geom_bar(fill = "#1a5276") +
+  facet_wrap(~ variavel, scales = "free") +
+  labs(
+    title = "Frequência das explicativas discretas",
+    x = "Valor",
+    y = "Frequência"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+  * A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos;
+  * Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40;
+  * A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%;
+  * O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%);
+  * As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes);
+  * A atividade física concentra-se em torno de 3 horas por semana, com poucos estudantes nos extremos (0 e 6).
+
+## Relação entre a resposta e as explicativas
+
+```{r correlacao-resposta, echo=FALSE}
+explicativas <- c(
+  "horas_estudo",
+  "frequencia",
+  "ativ_extracurriculares",
+  "horas_sono",
+  "sessoes_tutoria",
+  "ativ_fisica"
+)
+
+cor_y <- dados %>%
+  select(all_of(c(explicativas, "nota_exame"))) %>%
+  cor()
+
+tibble(
+  variavel = c(
+    "Horas de estudo",
+    "Frequência (%)",
+    "Atividades extracurriculares (0/1)",
+    "Horas de sono",
+    "Sessões de tutoria",
+    "Atividade física (h/semana)"
+  ),
+  correlacao = cor_y[explicativas, "nota_exame"]
+) %>%
+  kable(
+    digits = 3,
+    caption = "Correlação de Pearson entre cada explicativa e a nota no exame",
+    col.names = c("Explicativa", "Correlação com a nota")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r medias-atividades, echo=FALSE}
+dados %>%
+  mutate(
+    atividades = factor(
+      ativ_extracurriculares,
+      levels = c(0, 1),
+      labels = c("0 — não participa", "1 — participa")
+    )
+  ) %>%
+  group_by(atividades) %>%
+  summarise(
+    n = n(),
+    media = mean(nota_exame),
+    desvio = sd(nota_exame),
+    .groups = "drop"
+  ) %>%
+  kable(
+    digits = 2,
+    caption = "Nota no exame segundo o indicador de atividades extracurriculares",
+    col.names = c("Atividades", "n", "Média da nota", "Desvio padrão")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+  * A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45);
+  * Sessões de tutoria têm correlação fraca (cerca de 0,15);
+  * Atividades extracurriculares (cerca de 0,06), atividade física (cerca de 0,03) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero;
+  * A média da nota é ligeiramente maior entre quem participa de atividades extracurriculares (cerca de 0,5 ponto), diferença pequena frente ao desvio padrão (cerca de 3,9).
+
+```{r dispersao-frequencia, echo=FALSE}
+ggplot(dados, aes(frequencia, nota_exame)) +
+  geom_point(alpha = 0.15, color = "#1a5276") +
+  geom_smooth(method = "lm", se = FALSE, color = "#c0392b", linewidth = 0.8) +
+  labs(
+    title = "Nota no exame e frequência às aulas",
+    x = "Frequência (%)",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r dispersao-horas, echo=FALSE}
+ggplot(dados, aes(horas_estudo, nota_exame)) +
+  geom_point(alpha = 0.12, color = "#1a5276") +
+  geom_smooth(method = "lm", se = FALSE, color = "#c0392b", linewidth = 0.8) +
+  labs(
+    title = "Nota no exame e horas de estudo",
+    x = "Horas de estudo",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r dispersao-atividades, echo=FALSE}
+ggplot(dados, aes(ativ_extracurriculares, nota_exame)) +
+  geom_point(alpha = 0.08, color = "#1a5276", position = position_jitter(width = 0.08, height = 0)) +
+  geom_smooth(method = "lm", se = FALSE, color = "#c0392b", linewidth = 0.8) +
+  scale_x_continuous(breaks = c(0, 1)) +
+  labs(
+    title = "Nota no exame e atividades extracurriculares",
+    x = "Atividades extracurriculares (0 = não, 1 = sim)",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r box-atividades, fig.height=4, echo=FALSE}
+ggplot(dados, aes(factor(ativ_extracurriculares), nota_exame)) +
+  geom_boxplot(fill = "#d4e6f1", color = "#1a5276") +
+  scale_x_discrete(labels = c("0 — não participa", "1 — participa")) +
+  labs(
+    title = "Nota no exame por atividades extracurriculares",
+    x = "Indicador de atividades",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r box-sono-tutoria, echo=FALSE}
+dados %>%
+  select(horas_sono, sessoes_tutoria, ativ_fisica, nota_exame) %>%
+  pivot_longer(
+    c(horas_sono, sessoes_tutoria, ativ_fisica),
+    names_to = "variavel",
+    values_to = "valor"
+  ) %>%
+  mutate(
+    variavel = recode(
+      variavel,
+      horas_sono = "Horas de sono",
+      sessoes_tutoria = "Sessões de tutoria",
+      ativ_fisica = "Atividade física (h/semana)"
+    )
+  ) %>%
+  ggplot(aes(factor(valor), nota_exame)) +
+  geom_boxplot(fill = "#d4e6f1", color = "#1a5276", outlier.alpha = 0.2) +
+  facet_wrap(~ variavel, scales = "free_x") +
+  labs(
+    title = "Nota no exame por horas de sono, sessões de tutoria e atividade física",
+    x = "Valor da explicativa",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+  * As nuvens da nota contra a frequência e contra as horas de estudo acompanham uma reta crescente, mais nítida na frequência, com dispersão larga em cada valor;
+  * No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem;
+  * Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono e de atividade física;
+  * Para as sessões de tutoria há leve tendência de alta da mediana;
+  * A associação marginal de sono, atividade física e atividades extracurriculares com a resposta é fraca.
+
+## Relações entre as variáveis explicativas
+
+```{r correlacao-explicativas, fig.height=6.5, echo=FALSE}
+preds <- dados %>%
+  select(all_of(explicativas))
+
+rotulos_pred <- c(
+  horas_estudo = "Horas de estudo",
+  frequencia = "Frequência",
+  ativ_extracurriculares = "Ativ. extracurriculares",
+  horas_sono = "Horas de sono",
+  sessoes_tutoria = "Sessões de tutoria",
+  ativ_fisica = "Atividade física"
+)
+
+cor_x <- cor(preds)
+cor_x_long <- as.data.frame(cor_x) %>%
+  rownames_to_column("var1") %>%
+  pivot_longer(-var1, names_to = "var2", values_to = "r") %>%
+  mutate(
+    var1 = factor(var1, levels = names(rotulos_pred), labels = rotulos_pred),
+    var2 = factor(var2, levels = names(rotulos_pred), labels = rotulos_pred)
+  )
+
+ggplot(cor_x_long, aes(var1, var2, fill = r)) +
+  geom_tile(color = "white") +
+  geom_text(aes(label = sprintf("%.3f", r)), size = 3) +
+  scale_fill_gradient2(
+    low = "#b2182b", mid = "white", high = "#2166ac",
+    midpoint = 0, limits = c(-1, 1), name = "r"
+  ) +
+  coord_fixed() +
+  labs(
+    title = "Correlação entre as explicativas",
+    x = NULL,
+    y = NULL
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+```
+
+  * As correlações entre as seis explicativas, incluindo o indicador binário de atividades, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02);
+  * Frequência e atividade física, as duas candidatas à vaga das notas anteriores, são praticamente não correlacionadas entre si;
+  * No ajuste seguinte, a multicolinearidade deve ser pequena: cada variável traz informação quase independente das demais.
+
+## Padrões que orientam o modelo
+
+  * A exploratória aponta uma especificação linear nas variáveis originais como ponto de partida;
+  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria;
+  * Horas de sono, atividades extracurriculares e atividade física têm associação marginal fraca, mas permanecem candidatas ao modelo: o efeito de cada uma, mantidas as demais constantes, ainda não foi estimado;
+  * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
+  * Frequência e atividade física entram como candidatas; a decisão sobre qual delas (ou ambas) permanece fica para a etapa de seleção de variáveis;
+  * Horas de estudo, frequência, horas de sono, sessões de tutoria, atividade física e o indicador de atividades são inteiros e entram no modelo como numéricos;
+  * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
+  * Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
