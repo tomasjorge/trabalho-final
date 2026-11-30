@@ -27,12 +27,11 @@ knitr::opts_chunk$set(
 )
 ```
 
-
-  * A base original é grande: reúne 19 características de cada estudante, além da nota no exame;
-  * Por isso, **pré-selecionamos algumas variáveis** para a análise, em vez de usar todas;
-  * O objetivo é ter um modelo mais simples e fácil de interpretar;
-  * Isso também permite uma apresentação menor e mais focada;
-  * As demais colunas do arquivo não são usadas neste trabalho.
+- A base original é grande: reúne 19 características de cada estudante, além da nota no exame;
+- Por isso, **pré-selecionamos algumas variáveis** para a análise, em vez de usar todas;
+- O objetivo é ter um modelo mais simples e fácil de interpretar;
+- Isso também permite uma apresentação menor e mais focada;
+- As demais colunas do arquivo não são usadas neste trabalho.
 
 # Definição do problema
 
@@ -40,12 +39,12 @@ O desempenho acadêmico de estudantes é resultado da combinação de hábitos d
 
 O interesse deste trabalho é explicar e prever a **nota no exame** a partir de seis variáveis:
 
-  * horas de estudo;
-  * frequência às aulas (%);
-  * participação em atividades extracurriculares;
-  * horas de sono;
-  * quantidade de sessões de tutoria;
-  * acesso a recursos (baixo, médio ou alto).
+- horas de estudo;
+- frequência às aulas (%);
+- participação em atividades extracurriculares;
+- horas de sono;
+- quantidade de sessões de tutoria;
+- acesso a recursos (baixo, médio ou alto).
 
 A formulação pretendida trata a participação em atividades extracurriculares como indicador binário e o acesso a recursos, que tem três níveis, por duas variáveis indicadoras (dummies), com o nível baixo como referência:
 
@@ -65,12 +64,20 @@ Os dados são o conjunto *Student Performance Factors*, disponível no Kaggle (a
 
 ```{r carregamento-dados}
 pacotes <- c("tidyverse", "knitr", "kableExtra")
-novos_pacotes <- pacotes[!(pacotes %in% installed.packages()[, "Package"])]
-if (length(novos_pacotes)) install.packages(novos_pacotes)
 
-library(tidyverse)
-library(knitr)
-library(kableExtra)
+faltantes <- pacotes[!sapply(
+  pacotes,
+  requireNamespace,
+  quietly = TRUE
+)]
+
+if (length(faltantes) > 0) {
+  renv::install(faltantes)
+}
+
+for (pacote in pacotes) {
+  library(pacote, character.only = TRUE)
+}
 
 dados_completos <- read_csv("Student_Performance.csv", show_col_types = FALSE)
 
@@ -116,12 +123,12 @@ rotulo_acesso <- function(medio, alto) {
 
 Tratamentos aplicados:
 
-  * Participação em atividades extracurriculares transformada em variável binária (1 = sim, 0 = não); o coeficiente dessa coluna passa a medir a diferença de nota entre os dois grupos;
-  * Acesso a recursos (baixo, médio, alto) transformado em duas dummies: `acesso_medio` (1 = médio) e `acesso_alto` (1 = alto); o nível baixo é a categoria de referência (as duas dummies valem 0);
-  * Os coeficientes das dummies medem a diferença de nota de cada nível em relação ao acesso baixo, mantidas as demais variáveis constantes;
-  * O arquivo original tem `r ncol(dados_completos)` colunas e `r nrow(dados_completos)` linhas;
-  * Entre as sete colunas usadas há `r n_ausentes` valores ausentes e `r n_duplicatas` linhas duplicadas; como não há identificadores dos alunos, as duplicatas não são removidas;
-  * `r n_nota_acima_100` registro com nota no exame acima de 100 foi removido: a nota excede o máximo da escala, o que indica que o outlier deve ser desconsiderado;
+- Participação em atividades extracurriculares transformada em variável binária (1 = sim, 0 = não); o coeficiente dessa coluna passa a medir a diferença de nota entre os dois grupos;
+- Acesso a recursos (baixo, médio, alto) transformado em duas dummies: `acesso_medio` (1 = médio) e `acesso_alto` (1 = alto); o nível baixo é a categoria de referência (as duas dummies valem 0);
+- Os coeficientes das dummies medem a diferença de nota de cada nível em relação ao acesso baixo, mantidas as demais variáveis constantes;
+- O arquivo original tem `r ncol(dados_completos)` colunas e `r nrow(dados_completos)` linhas;
+- Entre as sete colunas usadas há `r n_ausentes` valores ausentes e `r n_duplicatas` linhas duplicadas; como não há identificadores dos alunos, as duplicatas não são removidas;
+- `r n_nota_acima_100` registro com nota no exame acima de 100 foi removido: a nota excede o máximo da escala, o que indica que o outlier deve ser desconsiderado;
 
 ## Quantidade de observações e variáveis
 
@@ -211,12 +218,12 @@ head(dados, 6) %>%
 
 As variáveis numéricas são resumidas abaixo.
 
-  * A nota no exame (já sem o registro acima de 100) varia de 55 a 100, concentrada em torno de 67, com média próxima da mediana e cauda à direita;
-  * Horas de estudo variam de 1 a 44, com média e mediana próximas de 20;
-  * A frequência às aulas varia de 60% a 100%;
-  * Horas de sono e sessões de tutoria assumem poucos valores inteiros;
-  * A média de cada dummy de acesso a recursos é a proporção de estudantes no nível correspondente (cerca de 50% no médio e 30% no alto; os 20% restantes têm acesso baixo);
-  * A média do indicador binário de atividades extracurriculares é a proporção de estudantes que participam (cerca de 60%).
+- A nota no exame (já sem o registro acima de 100) varia de 55 a 100, concentrada em torno de 67, com média próxima da mediana e cauda à direita;
+- Horas de estudo variam de 1 a 44, com média e mediana próximas de 20;
+- A frequência às aulas varia de 60% a 100%;
+- Horas de sono e sessões de tutoria assumem poucos valores inteiros;
+- A média de cada dummy de acesso a recursos é a proporção de estudantes no nível correspondente (cerca de 50% no médio e 30% no alto; os 20% restantes têm acesso baixo);
+- A média do indicador binário de atividades extracurriculares é a proporção de estudantes que participam (cerca de 60%).
 
 ```{r medidas-descritivas, echo=FALSE}
 rotulos_num <- c(
@@ -321,12 +328,12 @@ dados %>%
   theme_minimal(base_size = 12)
 ```
 
-  * A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos;
-  * Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40;
-  * A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%;
-  * O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%);
-  * As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes);
-  * No acesso a recursos, o nível médio é o mais frequente (cerca de 50%), seguido do alto (cerca de 30%) e do baixo (cerca de 20%);
+- A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos;
+- Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40;
+- A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%;
+- O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%);
+- As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes);
+- No acesso a recursos, o nível médio é o mais frequente (cerca de 50%), seguido do alto (cerca de 30%) e do baixo (cerca de 20%);
 
 ## Relação entre a resposta e as explicativas
 
@@ -407,12 +414,12 @@ dados %>%
   kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
 ```
 
-  * A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45);
-  * Sessões de tutoria têm correlação fraca (cerca de 0,15);
-  * A dummy de acesso alto tem correlação fraca (cerca de 0,15), enquanto a de acesso médio fica próxima de zero (cerca de -0,03);
-  * Atividades extracurriculares (cerca de 0,06) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero;
-  * A média da nota cresce com o acesso a recursos: cerca de 66,2 no nível baixo, 67,1 no médio e 68,1 no alto (diferença de cerca de 1,9 ponto entre alto e baixo, frente a um desvio padrão de cerca de 3,9);
-  * A média da nota é ligeiramente maior entre quem participa de atividades extracurriculares (cerca de 0,5 ponto), diferença pequena frente ao desvio padrão (cerca de 3,9).
+- A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45);
+- Sessões de tutoria têm correlação fraca (cerca de 0,15);
+- A dummy de acesso alto tem correlação fraca (cerca de 0,15), enquanto a de acesso médio fica próxima de zero (cerca de -0,03);
+- Atividades extracurriculares (cerca de 0,06) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero;
+- A média da nota cresce com o acesso a recursos: cerca de 66,2 no nível baixo, 67,1 no médio e 68,1 no alto (diferença de cerca de 1,9 ponto entre alto e baixo, frente a um desvio padrão de cerca de 3,9);
+- A média da nota é ligeiramente maior entre quem participa de atividades extracurriculares (cerca de 0,5 ponto), diferença pequena frente ao desvio padrão (cerca de 3,9).
 
 ```{r dispersao-frequencia, echo=FALSE}
 ggplot(dados, aes(frequencia, nota_exame)) +
@@ -502,12 +509,12 @@ dados %>%
   theme_minimal(base_size = 12)
 ```
 
-  * As nuvens da nota contra a frequência e contra as horas de estudo acompanham uma reta crescente, mais nítida na frequência, com dispersão larga em cada valor;
-  * No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem;
-  * Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono;
-  * Para as sessões de tutoria há leve tendência de alta da mediana;
-  * No acesso a recursos, a mediana da nota sobe do nível baixo para o alto, com sobreposição grande entre os três grupos;
-  * A associação marginal de sono e atividades extracurriculares com a resposta é fraca.
+- As nuvens da nota contra a frequência e contra as horas de estudo acompanham uma reta crescente, mais nítida na frequência, com dispersão larga em cada valor;
+- No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem;
+- Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono;
+- Para as sessões de tutoria há leve tendência de alta da mediana;
+- No acesso a recursos, a mediana da nota sobe do nível baixo para o alto, com sobreposição grande entre os três grupos;
+- A associação marginal de sono e atividades extracurriculares com a resposta é fraca.
 
 ## Relações entre as variáveis explicativas
 
@@ -551,16 +558,522 @@ ggplot(cor_x_long, aes(var1, var2, fill = r)) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1))
 ```
 
-  * As correlações entre as explicativas, incluindo os indicadores binários, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02), com uma exceção esperada;
-  * A exceção é o par de dummies de acesso a recursos (cerca de -0,66), que decorre da própria construção: um estudante não pode ter acesso médio e alto ao mesmo tempo;
-  * Essa correlação não indica redundância, pois o nível baixo, usado como referência, fica de fora do modelo;
-  * No ajuste seguinte, a multicolinearidade deve ser pequena: cada variável traz informação quase independente das demais.
+- As correlações entre as explicativas, incluindo os indicadores binários, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02), com uma exceção esperada;
+- A exceção é o par de dummies de acesso a recursos (cerca de -0,66), que decorre da própria construção: um estudante não pode ter acesso médio e alto ao mesmo tempo;
+- Essa correlação não indica redundância, pois o nível baixo, usado como referência, fica de fora do modelo;
+- No ajuste seguinte, a multicolinearidade deve ser pequena: cada variável traz informação quase independente das demais.
 
 ## Padrões que orientam o modelo
 
-  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria e pelo acesso a recursos;
-  * O acesso a recursos entra por duas dummies (médio e alto), com o nível baixo como referência; a associação é maior no nível alto;
-  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo;
-  * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
-  * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
-  * Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
+- Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria e pelo acesso a recursos;
+- O acesso a recursos entra por duas dummies (médio e alto), com o nível baixo como referência; a associação é maior no nível alto;
+- Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo;
+- A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
+- A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
+- Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
+
+# Ajuste e seleção do modelo de regressão
+
+## Ajuste do modelo completo
+
+Ajustamos inicialmente o modelo de regressão linear múltipla com todas as variáveis pré-selecionadas. Adotamos o nível de significância de 5% para os testes desta etapa.
+
+```{r modelo-completo, echo=FALSE}
+alpha <- 0.05
+
+modelo_completo <- lm(
+  nota_exame ~ horas_estudo + frequencia + ativ_extracurriculares +
+    horas_sono + sessoes_tutoria + acesso_medio + acesso_alto,
+  data = dados
+)
+
+resumo_completo <- summary(modelo_completo)
+```
+
+### Significância global da regressão
+
+O teste F global avalia as hipóteses:
+
+$$
+H_0: \beta_1 = \beta_2 = \cdots = \beta_7 = 0
+$$
+
+$$
+H_1: \text{Pelo menos um coeficiente angular é diferente de zero.}
+$$
+
+```{r teste-f-global, echo=FALSE}
+p_valor_global <- function(resumo) {
+  f <- resumo$fstatistic
+  pf(f[1], f[2], f[3], lower.tail = FALSE)
+}
+
+f_completo <- resumo_completo$fstatistic
+p_global_completo <- p_valor_global(resumo_completo)
+```
+
+- O teste F apresentou estatística de `r round(f_completo[1])`, com `r f_completo[2]` e `r f_completo[3]` graus de liberdade e p-valor `r format.pval(p_global_completo, digits = 4, eps = 2.2e-16)`;
+- Rejeitamos $H_0$: há evidências de que pelo menos um coeficiente angular é diferente de zero, sob as suposições do modelo.
+
+### Significância individual dos coeficientes
+
+Os testes t bilaterais avaliam as hipóteses:
+
+$$
+H_0: \beta_j = 0
+\qquad
+H_1: \beta_j \neq 0,
+\quad j = 1, \ldots, 7.
+$$
+
+```{r teste-t-individual, echo=FALSE}
+tabela_coeficientes <- function(resumo) {
+  coefs <- coef(resumo)
+
+  rotulos <- c("(Intercept)" = "Intercepto", rotulos_num)
+
+  data.frame(
+    Variavel = unname(rotulos[rownames(coefs)]),
+    Estimativa = coefs[, 1],
+    Erro_padrao = coefs[, 2],
+    t = coefs[, 3],
+    P_valor = format.pval(coefs[, 4], digits = 4, eps = 2.2e-16),
+    row.names = NULL
+  )
+}
+
+tabela_coeficientes(resumo_completo) %>%
+  kable(
+    digits = 6,
+    caption = "Coeficientes estimados do modelo completo",
+    col.names = c("Variável", "Estimativa", "Erro padrão", "Estatística t", "p-valor")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+Apenas o coeficiente de horas de sono não apresentou significância estatística (p-valor = 0,3309), indicando que sua retirada deve ser avaliada. Para a retirada de um único coeficiente, o teste F parcial é equivalente ao teste t bilateral ($F=t^2$).
+
+## Seleção de variáveis pelo método Backward
+
+Utilizamos o método Backward, com o coeficiente de determinação ajustado como critério de seleção:
+
+$$
+R^2_{aj} = 1 - \frac{SQRes/(n-p)}{SQT/(n-1)}
+$$
+
+em que $n$ é o número de observações e $p$ o número de parâmetros, incluindo o intercepto.
+
+O procedimento consiste em:
+
+- Partir do modelo completo e avaliar a retirada de uma explicativa por vez;
+- Excluir a variável cuja retirada mais aumenta o $R^2_{aj}$;
+- Repetir até que nenhuma exclusão melhore o critério;
+- Avaliar conjuntamente a retirada das duas dummies de acesso a recursos, pois representam a mesma variável.
+
+```{r selecao-backward, echo=FALSE}
+# Grupos de explicativas
+grupos <- list(
+  "Horas de estudo" = "horas_estudo",
+  "Frequência" = "frequencia",
+  "Atividades extracurriculares" = "ativ_extracurriculares",
+  "Horas de sono" = "horas_sono",
+  "Sessões de tutoria" = "sessoes_tutoria",
+  "Acesso a recursos" = c("acesso_medio", "acesso_alto")
+)
+
+modelo_atual <- modelo_completo
+historico_backward <- list()
+iteracao <- 1
+
+# Seleção iterativa
+while (length(grupos) > 0) {
+
+  r2_atual <- summary(modelo_atual)$adj.r.squared
+
+  candidatos <- lapply(grupos, function(variaveis) {
+
+    formula_reducao <- as.formula(
+      paste(". ~ . -",
+            paste(variaveis, collapse = " - "))
+    )
+
+    update(modelo_atual, formula_reducao)
+  })
+
+  r2_candidatos <- sapply(
+    candidatos,
+    function(m) summary(m)$adj.r.squared
+  )
+
+  melhor <- which.max(r2_candidatos)
+
+  melhora <- r2_candidatos[melhor] > r2_atual
+
+  tabela_iteracao <- data.frame(
+    Iteracao = iteracao,
+    Variavel_retirada = names(candidatos),
+    R2_ajustado_atual = r2_atual,
+    R2_ajustado_candidato = as.numeric(r2_candidatos),
+    Variacao = as.numeric(r2_candidatos - r2_atual),
+    Decisao = "Manter variável"
+  )
+
+  if (melhora) {
+    tabela_iteracao$Decisao[melhor] <- "Excluir"
+  }
+
+  historico_backward[[iteracao]] <- tabela_iteracao
+
+  # Critério de parada
+  if (!melhora) {
+    break
+  }
+
+  modelo_atual <- candidatos[[melhor]]
+
+  grupos[[melhor]] <- NULL
+
+  iteracao <- iteracao + 1
+}
+
+modelo_reduzido <- modelo_atual
+
+tabela_backward <- do.call(
+  rbind,
+  historico_backward
+)
+```
+
+### Resultados do procedimento de seleção
+
+```{r tabela-backward, echo=FALSE}
+tabela_backward %>%
+  kable(
+    digits = 8,
+    row.names = FALSE,
+    col.names = c(
+      "Iteração",
+      "Variável candidata à retirada",
+      "R² ajustado atual",
+      "R² ajustado candidato",
+      "Variação",
+      "Decisão"
+    ),
+    caption = "Seleção de variáveis pelo método Backward"
+  ) %>%
+  kable_styling(
+    bootstrap_options = c("striped", "hover"),
+    full_width = FALSE
+  )
+```
+
+- Na primeira iteração, apenas a retirada de horas de sono aumentou o $R^2_{aj}$, de 0,6047711 para 0,6047744;
+- Na segunda iteração, nenhuma exclusão melhorou o critério, encerrando o procedimento.
+
+## Investigação de termos quadráticos
+
+Avaliamos uma possível relação quadrática entre horas de sono e nota, além de possíveis retornos decrescentes das horas de estudo e das sessões de tutoria.
+
+```{r modelos-quadraticos, echo=FALSE}
+modelo_quadratico_sono <- update(
+  modelo_reduzido,
+  . ~ . +
+    I(horas_sono - 7) +
+    I((horas_sono - 7)^2)
+)
+
+modelo_quadratico_et <- update(
+  modelo_reduzido,
+  . ~ . +
+    I((horas_estudo - 20)^2) +
+    I((sessoes_tutoria - 2)^2)
+)
+```
+
+Os termos foram centralizados em 7 horas de sono, 20 horas de estudo e 2 sessões de tutoria, mantendo os termos lineares correspondentes.
+
+As especificações avaliadas foram:
+
+$$
+\begin{aligned}
+M_{Q_1}: \quad \mu_i &= \eta_{R,i} + \gamma_1(X_{i4}-7)
++ \gamma_2(X_{i4}-7)^2, \\
+M_{Q_2}: \quad \mu_i &= \eta_{R,i} + \delta_1(X_{i1}-20)^2
++ \delta_2(X_{i5}-2)^2.
+\end{aligned}
+$$
+
+em que $\mu_i=E(Y_i\mid X_i)$ e $\eta_{R,i}$ representa a estrutura aditiva do modelo reduzido, com os coeficientes reestimados em cada ajuste.
+
+```{r coeficientes-quadraticos, echo=FALSE, include=TRUE, results='markup'}
+tabela_termos_adicionais <- function(modelo, rotulos) {
+  termos <- tail(coef(summary(modelo)), length(rotulos))
+  data.frame(
+    Termo = rotulos,
+    Estimativa = termos[, 1],
+    Erro_padrao = termos[, 2],
+    t = termos[, 3],
+    P_valor = format.pval(termos[, 4], digits = 4, eps = 2.2e-16),
+    row.names = NULL
+  )
+}
+
+rbind(
+  tabela_termos_adicionais(
+    modelo_quadratico_sono,
+    c("Sono: linear centralizado", "Sono: quadrático")
+  ),
+  tabela_termos_adicionais(
+    modelo_quadratico_et,
+    c("Estudo: quadrático", "Tutoria: quadrático")
+  )
+) %>%
+  kable(
+    digits = 6,
+    caption = "Coeficientes dos termos adicionais dos modelos quadráticos",
+    col.names = c("Termo", "Estimativa", "Erro padrão", "Estatística t", "p-valor")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+A contribuição conjunta dos termos adicionais é avaliada pelos testes F parciais da seção 4.5.
+
+## Investigação de termos de interação
+
+Avaliamos se a associação entre horas de estudo e nota depende da frequência, das sessões de tutoria ou do acesso a recursos.
+
+```{r modelo-interacoes, echo=FALSE}
+modelo_interacoes <- update(
+  modelo_reduzido,
+  . ~ . +
+    I((horas_estudo - 20) * (frequencia - 80)) +
+    I((horas_estudo - 20) * (sessoes_tutoria - 2)) +
+    I((horas_estudo - 20) * acesso_medio) +
+    I((horas_estudo - 20) * acesso_alto)
+)
+```
+
+Os produtos foram construídos com as variáveis quantitativas centralizadas em 20 horas de estudo, 80% de frequência e 2 sessões de tutoria, mantendo os termos principais.
+
+$$
+\begin{aligned}
+M_I: \quad \mu_i ={}& \eta_{R,i}
++ \theta_1(X_{i1}-20)(X_{i2}-80) \\
+&+ \theta_2(X_{i1}-20)(X_{i5}-2) \\
+&+ \theta_3(X_{i1}-20)X_{i6}
++ \theta_4(X_{i1}-20)X_{i7}.
+\end{aligned}
+$$
+
+```{r coeficientes-interacoes, echo=FALSE, include=TRUE, results='markup'}
+tabela_termos_adicionais(
+  modelo_interacoes,
+  c("Estudo × frequência", "Estudo × tutoria",
+    "Estudo × acesso médio", "Estudo × acesso alto")
+) %>%
+  kable(
+    digits = 6,
+    caption = "Coeficientes dos termos de interação",
+    col.names = c("Termo", "Estimativa", "Erro padrão", "Estatística t", "p-valor")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+A contribuição conjunta das quatro interações é avaliada na seção 4.5.
+
+## Comparação dos modelos candidatos
+
+### Testes F parciais
+
+Utilizamos testes F parciais para comparar modelos aninhados:
+
+- $H_0$: todos os coeficientes adicionais são iguais a zero;
+- $H_1$: pelo menos um dos coeficientes adicionais é diferente de zero.
+
+$$
+F_0 = \frac{(SQRes_R - SQRes_C)/(p_C-p_R)}{SQRes_C/(n-p_C)}
+$$
+
+em que $SQRes_R$ e $SQRes_C$ são as somas de quadrados dos resíduos dos modelos restrito e abrangente, e $p_R$ e $p_C$ seus números de parâmetros, incluindo o intercepto. Sob $H_0$ e as suposições do modelo, $F_0 \sim F_{p_C-p_R,\,n-p_C}$.
+
+```{r testes-f-parciais, echo=FALSE}
+testes <- list(
+  "Sono: termo linear" =
+    anova(modelo_reduzido, modelo_completo),
+  "Sono: termos linear e quadrático" =
+    anova(modelo_reduzido, modelo_quadratico_sono),
+  "Sono: termo quadrático" =
+    anova(modelo_completo, modelo_quadratico_sono),
+  "Estudo e tutoria: termos quadráticos" =
+    anova(modelo_reduzido, modelo_quadratico_et),
+  "Termos de interação" =
+    anova(modelo_reduzido, modelo_interacoes)
+)
+```
+
+```{r resumo-testes-selecao, echo=FALSE}
+tabela_testes <- data.frame(
+  Comparacao = names(testes),
+  GL_numerador = sapply(testes, function(t) t$Df[2]),
+  GL_denominador = sapply(testes, function(t) t$Res.Df[2]),
+  F = sapply(testes, function(t) t$F[2]),
+  P_valor = sapply(testes, function(t) t$`Pr(>F)`[2]),
+  row.names = NULL
+)
+
+tabela_testes$Decisao <- ifelse(
+  tabela_testes$P_valor < alpha,
+  "Rejeitar H0",
+  "Não rejeitar H0"
+)
+
+tabela_testes %>%
+  kable(
+    digits = 4,
+    caption = "Testes F parciais para a seleção do modelo",
+    col.names = c("Termos avaliados", "GL num.", "GL den.", "Estatística F", "p-valor", "Decisão")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+Nenhum dos testes F parciais apresentou p-valor inferior a 0,05. Assim, não há evidências suficientes para incluir os termos de sono, os termos quadráticos ou as interações avaliadas. Isso não significa que os coeficientes sejam necessariamente nulos.
+
+### Medidas de ajuste
+
+```{r comparacao-final-modelos, echo=FALSE}
+modelos <- list(
+  "Completo" = modelo_completo,
+  "Reduzido" = modelo_reduzido,
+  "Quadrático de sono" = modelo_quadratico_sono,
+  "Quadrático de estudo e tutoria" = modelo_quadratico_et,
+  "Com interações" = modelo_interacoes
+)
+
+resumos <- c(
+  list("Completo" = resumo_completo),
+  lapply(modelos[-1], summary)
+)
+
+tabela_modelos <- data.frame(
+  Modelo = names(modelos),
+  Parametros = sapply(modelos, function(m) length(coef(m))),
+  R2 = sapply(resumos, function(m) m$r.squared),
+  R2_ajustado = sapply(resumos, function(m) m$adj.r.squared),
+  SQRes = sapply(modelos, deviance),
+  Erro_padrao_residual = sapply(resumos, function(m) m$sigma),
+  row.names = NULL
+)
+
+tabela_modelos %>%
+  kable(
+    digits = c(0, 0, 6, 6, 2, 6),
+    caption = "Comparação das medidas de ajuste dos modelos candidatos",
+    col.names = c("Modelo", "Parâmetros", "R²", "R² ajustado", "SQRes", "Erro padrão residual")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+- Os modelos apresentam medidas de ajuste muito semelhantes;
+- O modelo com interações apresenta o maior $R^2_{aj}$, mas o ganho em relação ao reduzido é de apenas `r formatC(100 * (resumos[["Com interações"]]$adj.r.squared - resumos[["Reduzido"]]$adj.r.squared), format = "f", digits = 4, decimal.mark = ",")` ponto percentual, com quatro parâmetros adicionais.
+
+## Avaliação da multicolinearidade
+
+Complementamos a matriz de correlação da análise exploratória com o fator de inflação da variância (VIF):
+
+$$
+VIF_j = \frac{1}{1-R_j^2},
+$$
+
+em que $R_j^2$ é o coeficiente de determinação da regressão da j-ésima explicativa em função das demais.
+
+```{r multicolinearidade, echo=FALSE}
+calcular_vif <- function(modelo) {
+  X <- model.matrix(modelo)[, -1, drop = FALSE]
+  diag(solve(cor(X)))
+}
+
+vif_completo <- calcular_vif(modelo_completo)
+vif_reduzido <- calcular_vif(modelo_reduzido)
+```
+
+```{r tabela-vif, echo=FALSE}
+tabela_vif <- data.frame(
+  Variavel = unname(rotulos_num[names(vif_completo)]),
+  VIF_Completo = as.numeric(vif_completo),
+  VIF_Reduzido = as.numeric(vif_reduzido[names(vif_completo)])
+)
+
+tabela_vif %>%
+  mutate(VIF_Reduzido = ifelse(is.na(VIF_Reduzido), "—",
+                              sprintf("%.4f", VIF_Reduzido))) %>%
+  kable(
+    digits = 4,
+    caption = "Fatores de inflação da variância",
+    col.names = c("Variável", "Modelo completo", "Modelo reduzido")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+- Os valores de VIF variam de 1,0004 a 1,7574 no modelo completo e de 1,0004 a 1,7567 no reduzido;
+- Os maiores valores correspondem às dummies de acesso a recursos;
+- Todos os valores são inferiores a 10 (Montgomery, Peck e Vining, 2012), sem indícios de multicolinearidade problemática.
+
+## Apresentação do modelo selecionado
+
+Selecionamos o **modelo reduzido** pelo princípio da parcimônia: os termos adicionais não apresentaram contribuição significativa e os ganhos de ajuste foram pequenos. O modelo tem seis coeficientes angulares e um intercepto, ajustados às mesmas 6.606 observações.
+
+```{r modelo-final, echo=FALSE}
+modelo_final <- modelo_reduzido
+resumo_final <- resumos[["Reduzido"]]
+
+# Coeficientes da equação estimada
+b <- coef(modelo_final)
+coef_latex <- function(x) {
+  gsub(".", "{,}", sprintf("%.6f", abs(x)), fixed = TRUE)
+}
+termo_latex <- function(x) {
+  paste0(ifelse(x < 0, "- ", "+ "), coef_latex(x))
+}
+```
+
+### Equação estimada e coeficientes
+
+Mantendo a notação estabelecida na definição do problema, a equação estimada é:
+
+$$
+\begin{aligned}
+\widehat{Y}_i ={}& `r paste0(ifelse(b[1] < 0, "-", ""), coef_latex(b[1]))`
+`r termo_latex(b["horas_estudo"])`X_{i1}
+`r termo_latex(b["frequencia"])`X_{i2} \\
+&`r termo_latex(b["ativ_extracurriculares"])`X_{i3}
+`r termo_latex(b["sessoes_tutoria"])`X_{i5} \\
+&`r termo_latex(b["acesso_medio"])`X_{i6}
+`r termo_latex(b["acesso_alto"])`X_{i7}.
+\end{aligned}
+$$
+
+O termo $X_{i4}$, correspondente às horas de sono, não integra o modelo selecionado.
+
+```{r coeficientes-modelo-final, echo=FALSE}
+tabela_coeficientes(resumo_final) %>%
+  kable(
+    digits = 6,
+    caption = "Coeficientes estimados do modelo selecionado",
+    col.names = c("Variável", "Estimativa", "Erro padrão", "Estatística t", "p-valor")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+### Significância global e capacidade explicativa
+
+```{r teste-f-modelo-final, echo=FALSE}
+f_final <- resumo_final$fstatistic
+p_global_final <- p_valor_global(resumo_final)
+```
+
+- O teste F global apresentou estatística de `r round(f_final[1])`, com `r f_final[2]` e `r f_final[3]` graus de liberdade e p-valor `r format.pval(p_global_final, digits = 4, eps = 2.2e-16)`: rejeitamos $H_0$;
+- Todos os coeficientes angulares apresentaram p-valores inferiores a 0,05;
+- O modelo explica `r formatC(100 * resumo_final$r.squared, format = "f", digits = 2, decimal.mark = ",")`% da variabilidade das notas ($R^2_{aj}$ de aproximadamente `r formatC(100 * resumo_final$adj.r.squared, format = "f", digits = 2, decimal.mark = ",")`%);
+- O erro padrão residual é de aproximadamente `r formatC(resumo_final$sigma, format = "f", digits = 2, decimal.mark = ",")` pontos na escala da nota.
+
+A seleção é exploratória e os p-valores não incorporam sua incerteza. A escolha do modelo ainda depende da avaliação das suposições e das observações influentes.
