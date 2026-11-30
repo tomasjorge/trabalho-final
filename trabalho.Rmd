@@ -27,31 +27,39 @@ knitr::opts_chunk$set(
 )
 ```
 
+
+  * A base original é grande: reúne 19 características de cada estudante, além da nota no exame;
+  * Por isso, **pré-selecionamos algumas variáveis** para a análise, em vez de usar todas;
+  * O objetivo é ter um modelo mais simples e fácil de interpretar;
+  * Isso também permite uma apresentação menor e mais focada;
+  * As demais colunas do arquivo não são usadas neste trabalho.
+
 # Definição do problema
 
 O desempenho acadêmico de estudantes é resultado da combinação de hábitos de estudo, frequência às aulas e rotina diária. Quantificar essa associação ajuda a distinguir quais fatores acompanham, na prática, uma nota mais alta e mais baixa.
 
-O interesse deste trabalho é explicar e prever a **nota no exame** a partir de cinco variáveis:
+O interesse deste trabalho é explicar e prever a **nota no exame** a partir de seis variáveis:
 
   * horas de estudo;
   * frequência às aulas (%);
   * participação em atividades extracurriculares;
   * horas de sono;
-  * quantidade de sessões de tutoria.
+  * quantidade de sessões de tutoria;
+  * acesso a recursos (baixo, médio ou alto).
 
-A formulação pretendida trata a participação em atividades extracurriculares como indicador binário:
+A formulação pretendida trata a participação em atividades extracurriculares como indicador binário e o acesso a recursos, que tem três níveis, por duas variáveis indicadoras (dummies), com o nível baixo como referência:
 
 $$
-Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3 + \beta_4 X_4 + \beta_5 X_5 + \varepsilon,
+Y = \beta_0 + \beta_1 X_1 + \beta_2 X_2 + \beta_3 X_3 + \beta_4 X_4 + \beta_5 X_5 + \beta_6 X_6 + \beta_7 X_7 + \varepsilon,
 $$
 
-em que $Y$ é a nota no exame, $X_1$ as horas de estudo, $X_2$ a frequência às aulas, $X_3$ vale 1 se o estudante participa de atividades extracurriculares e 0 caso contrário, $X_4$ as horas de sono, $X_5$ o número de sessões de tutoria e $\varepsilon$ o erro aleatório.
+em que $Y$ é a nota no exame, $X_1$ as horas de estudo, $X_2$ a frequência às aulas, $X_3$ vale 1 se o estudante participa de atividades extracurriculares e 0 caso contrário, $X_4$ as horas de sono, $X_5$ o número de sessões de tutoria, $X_6$ vale 1 se o acesso a recursos é médio e 0 caso contrário, $X_7$ vale 1 se o acesso a recursos é alto e 0 caso contrário, e $\varepsilon$ o erro aleatório. Os coeficientes $\beta_6$ e $\beta_7$ medem a diferença de nota em relação aos estudantes com acesso baixo.
 
 # Descrição do conjunto de dados
 
 ## Fonte
 
-Os dados são o conjunto *Student Performance Factors*, disponível no Kaggle (arquivo `Student_Performance.csv`). Cada linha corresponde a um estudante e reúne 19 características e a nota final no exame. Neste trabalho são usadas apenas as cinco explicativas descritas acima e a nota no exame.
+Os dados são o conjunto *Student Performance Factors*, disponível no Kaggle (arquivo `Student_Performance.csv`). Cada linha corresponde a um estudante e reúne 19 características e a nota final no exame. Neste trabalho são usadas apenas as seis explicativas descritas acima e a nota no exame.
 
 ## Carregamento e tratamentos
 
@@ -69,7 +77,7 @@ dados_completos <- read_csv("Student_Performance.csv", show_col_types = FALSE)
 dados_brutos <- dados_completos %>%
   select(
     Hours_Studied, Attendance, Extracurricular_Activities,
-    Sleep_Hours, Tutoring_Sessions, Exam_Score
+    Sleep_Hours, Tutoring_Sessions, Access_to_Resources, Exam_Score
   )
 
 dados <- dados_brutos %>%
@@ -79,10 +87,18 @@ dados <- dados_brutos %>%
     ativ_extracurriculares = Extracurricular_Activities,
     horas_sono             = Sleep_Hours,
     sessoes_tutoria        = Tutoring_Sessions,
+    acesso_recursos        = Access_to_Resources,
     nota_exame             = Exam_Score
   ) %>%
   mutate(
-    ativ_extracurriculares = if_else(ativ_extracurriculares == "Yes", 1L, 0L)
+    ativ_extracurriculares = if_else(ativ_extracurriculares == "Yes", 1L, 0L),
+    # Dummies de acesso a recursos; o nível "Low" (baixo) é a referência
+    acesso_medio           = if_else(acesso_recursos == "Medium", 1L, 0L),
+    acesso_alto            = if_else(acesso_recursos == "High", 1L, 0L)
+  ) %>%
+  select(
+    horas_estudo, frequencia, ativ_extracurriculares, horas_sono,
+    sessoes_tutoria, acesso_medio, acesso_alto, nota_exame
   )
 
 n_ausentes <- sum(is.na(dados_brutos))
@@ -91,18 +107,25 @@ n_duplicatas <- sum(duplicated(dados_brutos))
 # Notas acima de 100 excedem o máximo da escala e são tratadas como erro de registro
 n_nota_acima_100 <- sum(dados$nota_exame > 100)
 dados <- dados %>% filter(nota_exame <= 100)
+
+# Rótulo do nível de acesso a recursos, reconstruído a partir das dummies
+rotulo_acesso <- function(medio, alto) {
+  factor(alto * 2L + medio, levels = 0:2, labels = c("Baixo", "Médio", "Alto"))
+}
 ```
 
 Tratamentos aplicados:
 
   * Participação em atividades extracurriculares transformada em variável binária (1 = sim, 0 = não); o coeficiente dessa coluna passa a medir a diferença de nota entre os dois grupos;
+  * Acesso a recursos (baixo, médio, alto) transformado em duas dummies: `acesso_medio` (1 = médio) e `acesso_alto` (1 = alto); o nível baixo é a categoria de referência (as duas dummies valem 0);
+  * Os coeficientes das dummies medem a diferença de nota de cada nível em relação ao acesso baixo, mantidas as demais variáveis constantes;
   * O arquivo original tem `r ncol(dados_completos)` colunas e `r nrow(dados_completos)` linhas;
-  * Entre as seis colunas usadas há `r n_ausentes` valores ausentes e `r n_duplicatas` linhas duplicadas; como não há identificadores dos alunos, as duplicatas não são removidas;
+  * Entre as sete colunas usadas há `r n_ausentes` valores ausentes e `r n_duplicatas` linhas duplicadas; como não há identificadores dos alunos, as duplicatas não são removidas;
   * `r n_nota_acima_100` registro com nota no exame acima de 100 foi removido: a nota excede o máximo da escala, o que indica que o outlier deve ser desconsiderado;
 
 ## Quantidade de observações e variáveis
 
-O conjunto tratado tem **`r nrow(dados)` observações** e **`r ncol(dados)` variáveis**: uma resposta e cinco explicativas.
+O conjunto tratado tem **`r nrow(dados)` observações** e **`r ncol(dados)` colunas**: uma resposta e seis explicativas (o acesso a recursos ocupa duas colunas, por causa das dummies).
 
 ```{r tabela-variaveis, echo=FALSE}
 rotulo_faixa <- function(x) {
@@ -116,6 +139,8 @@ tibble(
     "Extracurricular_Activities",
     "Sleep_Hours",
     "Tutoring_Sessions",
+    "Access_to_Resources (Medium)",
+    "Access_to_Resources (High)",
     "Exam_Score"
   ),
   nome = c(
@@ -124,11 +149,14 @@ tibble(
     "ativ_extracurriculares",
     "horas_sono",
     "sessoes_tutoria",
+    "acesso_medio",
+    "acesso_alto",
     "nota_exame"
   ),
   papel = c(
     "Explicativa", "Explicativa", "Explicativa",
-    "Explicativa", "Explicativa", "Resposta"
+    "Explicativa", "Explicativa", "Explicativa",
+    "Explicativa", "Resposta"
   ),
   tipo = c(
     "Numérica discreta (horas)",
@@ -136,6 +164,8 @@ tibble(
     "Binária (0 = não, 1 = sim)",
     "Numérica discreta (horas)",
     "Numérica discreta (contagem)",
+    "Binária (dummy: 1 = acesso médio)",
+    "Binária (dummy: 1 = acesso alto)",
     "Numérica discreta (inteira)"
   ),
   amplitude = c(
@@ -144,6 +174,8 @@ tibble(
     rotulo_faixa(dados$ativ_extracurriculares),
     rotulo_faixa(dados$horas_sono),
     rotulo_faixa(dados$sessoes_tutoria),
+    rotulo_faixa(dados$acesso_medio),
+    rotulo_faixa(dados$acesso_alto),
     rotulo_faixa(dados$nota_exame)
   )
 ) %>%
@@ -165,6 +197,8 @@ head(dados, 6) %>%
       "Ativ. extracurriculares",
       "Horas de sono",
       "Sessões de tutoria",
+      "Acesso médio (dummy)",
+      "Acesso alto (dummy)",
       "Nota no exame"
     )
   ) %>%
@@ -181,6 +215,7 @@ As variáveis numéricas são resumidas abaixo.
   * Horas de estudo variam de 1 a 44, com média e mediana próximas de 20;
   * A frequência às aulas varia de 60% a 100%;
   * Horas de sono e sessões de tutoria assumem poucos valores inteiros;
+  * A média de cada dummy de acesso a recursos é a proporção de estudantes no nível correspondente (cerca de 50% no médio e 30% no alto; os 20% restantes têm acesso baixo);
   * A média do indicador binário de atividades extracurriculares é a proporção de estudantes que participam (cerca de 60%).
 
 ```{r medidas-descritivas, echo=FALSE}
@@ -190,7 +225,9 @@ rotulos_num <- c(
   frequencia = "Frequência (%)",
   ativ_extracurriculares = "Atividades extracurriculares (0/1)",
   horas_sono = "Horas de sono",
-  sessoes_tutoria = "Sessões de tutoria"
+  sessoes_tutoria = "Sessões de tutoria",
+  acesso_medio = "Acesso a recursos: médio (0/1)",
+  acesso_alto = "Acesso a recursos: alto (0/1)"
 )
 
 dados %>%
@@ -271,11 +308,25 @@ dados %>%
   theme_minimal(base_size = 12)
 ```
 
+```{r barras-acesso, fig.height=4, echo=FALSE}
+dados %>%
+  mutate(acesso = rotulo_acesso(acesso_medio, acesso_alto)) %>%
+  ggplot(aes(acesso)) +
+  geom_bar(fill = "#1a5276") +
+  labs(
+    title = "Frequência dos níveis de acesso a recursos",
+    x = "Acesso a recursos",
+    y = "Frequência"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
   * A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos;
   * Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40;
   * A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%;
   * O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%);
   * As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes);
+  * No acesso a recursos, o nível médio é o mais frequente (cerca de 50%), seguido do alto (cerca de 30%) e do baixo (cerca de 20%);
 
 ## Relação entre a resposta e as explicativas
 
@@ -285,7 +336,9 @@ explicativas <- c(
   "frequencia",
   "ativ_extracurriculares",
   "horas_sono",
-  "sessoes_tutoria"
+  "sessoes_tutoria",
+  "acesso_medio",
+  "acesso_alto"
 )
 
 cor_y <- dados %>%
@@ -298,7 +351,9 @@ tibble(
     "Frequência (%)",
     "Atividades extracurriculares (0/1)",
     "Horas de sono",
-    "Sessões de tutoria"
+    "Sessões de tutoria",
+    "Acesso a recursos: médio (0/1)",
+    "Acesso a recursos: alto (0/1)"
   ),
   correlacao = cor_y[explicativas, "nota_exame"]
 ) %>%
@@ -306,6 +361,24 @@ tibble(
     digits = 3,
     caption = "Correlação de Pearson entre cada explicativa e a nota no exame",
     col.names = c("Explicativa", "Correlação com a nota")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r medias-acesso, echo=FALSE}
+dados %>%
+  mutate(acesso = rotulo_acesso(acesso_medio, acesso_alto)) %>%
+  group_by(acesso) %>%
+  summarise(
+    n = n(),
+    media = mean(nota_exame),
+    desvio = sd(nota_exame),
+    .groups = "drop"
+  ) %>%
+  kable(
+    digits = 2,
+    caption = "Nota no exame segundo o nível de acesso a recursos",
+    col.names = c("Acesso a recursos", "n", "Média da nota", "Desvio padrão")
   ) %>%
   kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
 ```
@@ -336,7 +409,9 @@ dados %>%
 
   * A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45);
   * Sessões de tutoria têm correlação fraca (cerca de 0,15);
+  * A dummy de acesso alto tem correlação fraca (cerca de 0,15), enquanto a de acesso médio fica próxima de zero (cerca de -0,03);
   * Atividades extracurriculares (cerca de 0,06) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero;
+  * A média da nota cresce com o acesso a recursos: cerca de 66,2 no nível baixo, 67,1 no médio e 68,1 no alto (diferença de cerca de 1,9 ponto entre alto e baixo, frente a um desvio padrão de cerca de 3,9);
   * A média da nota é ligeiramente maior entre quem participa de atividades extracurriculares (cerca de 0,5 ponto), diferença pequena frente ao desvio padrão (cerca de 3,9).
 
 ```{r dispersao-frequencia, echo=FALSE}
@@ -388,6 +463,19 @@ ggplot(dados, aes(factor(ativ_extracurriculares), nota_exame)) +
   theme_minimal(base_size = 12)
 ```
 
+```{r box-acesso, fig.height=4, echo=FALSE}
+dados %>%
+  mutate(acesso = rotulo_acesso(acesso_medio, acesso_alto)) %>%
+  ggplot(aes(acesso, nota_exame)) +
+  geom_boxplot(fill = "#d4e6f1", color = "#1a5276", outlier.alpha = 0.2) +
+  labs(
+    title = "Nota no exame por nível de acesso a recursos",
+    x = "Acesso a recursos",
+    y = "Nota no exame"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
 ```{r box-sono-tutoria, echo=FALSE}
 dados %>%
   select(horas_sono, sessoes_tutoria, nota_exame) %>%
@@ -418,6 +506,7 @@ dados %>%
   * No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem;
   * Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono;
   * Para as sessões de tutoria há leve tendência de alta da mediana;
+  * No acesso a recursos, a mediana da nota sobe do nível baixo para o alto, com sobreposição grande entre os três grupos;
   * A associação marginal de sono e atividades extracurriculares com a resposta é fraca.
 
 ## Relações entre as variáveis explicativas
@@ -431,7 +520,9 @@ rotulos_pred <- c(
   frequencia = "Frequência",
   ativ_extracurriculares = "Ativ. extracurriculares",
   horas_sono = "Horas de sono",
-  sessoes_tutoria = "Sessões de tutoria"
+  sessoes_tutoria = "Sessões de tutoria",
+  acesso_medio = "Acesso médio",
+  acesso_alto = "Acesso alto"
 )
 
 cor_x <- cor(preds)
@@ -460,15 +551,16 @@ ggplot(cor_x_long, aes(var1, var2, fill = r)) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1))
 ```
 
-  * As correlações entre as cinco explicativas, incluindo o indicador binário de atividades, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02);
+  * As correlações entre as explicativas, incluindo os indicadores binários, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02), com uma exceção esperada;
+  * A exceção é o par de dummies de acesso a recursos (cerca de -0,66), que decorre da própria construção: um estudante não pode ter acesso médio e alto ao mesmo tempo;
+  * Essa correlação não indica redundância, pois o nível baixo, usado como referência, fica de fora do modelo;
   * No ajuste seguinte, a multicolinearidade deve ser pequena: cada variável traz informação quase independente das demais.
 
 ## Padrões que orientam o modelo
 
-  * A exploratória aponta uma especificação linear nas variáveis originais como ponto de partida;
-  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria;
-  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo: o efeito de cada uma, mantidas as demais constantes, ainda não foi estimado;
+  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria e pelo acesso a recursos;
+  * O acesso a recursos entra por duas dummies (médio e alto), com o nível baixo como referência; a associação é maior no nível alto;
+  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo;
   * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
-  * Horas de estudo, frequência, horas de sono, sessões de tutoria e o indicador de atividades são inteiros e entram no modelo como numéricos;
   * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
   * Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
