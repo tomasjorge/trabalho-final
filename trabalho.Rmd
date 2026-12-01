@@ -177,10 +177,10 @@ head(dados, 6) %>%
 
 As variáveis numéricas são resumidas abaixo.
 
-  * A nota no exame (já sem o registro acima de 100) varia de 55 a 100, concentrada em torno de 67, com média próxima da mediana e cauda à direita;
-  * Horas de estudo variam de 1 a 44, com média e mediana próximas de 20;
-  * A frequência às aulas varia de 60% a 100%;
-  * Horas de sono e sessões de tutoria assumem poucos valores inteiros;
+  * A nota no exame (já sem o registro acima de 100) varia de 55 a 100, concentrada em torno de 67, com média próxima da mediana e cauda à direita.
+  * Horas de estudo variam de 1 a 44, com média e mediana próximas de 20.
+  * A frequência às aulas varia de 60% a 100%.
+  * Horas de sono e sessões de tutoria assumem poucos valores inteiros.
   * A média do indicador binário de atividades extracurriculares é a proporção de estudantes que participam (cerca de 60%).
 
 ```{r medidas-descritivas, echo=FALSE}
@@ -271,11 +271,11 @@ dados %>%
   theme_minimal(base_size = 12)
 ```
 
-  * A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos;
-  * Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40;
-  * A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%;
-  * O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%);
-  * As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes);
+  * A nota no exame concentra-se em torno da média, com cauda longa à direita e poucos valores extremos.
+  * Horas de estudo têm distribuição aproximadamente simétrica em torno de 20, com dois valores isolados acima de 40.
+  * A frequência às aulas distribui-se de modo aproximadamente uniforme entre 60% e 100%.
+  * O indicador de atividades extracurriculares tem mais estudantes no nível 1 (cerca de 60%).
+  * As sessões de tutoria concentram-se em valores baixos (0 a 3 reúnem cerca de 94% dos estudantes).
 
 ## Relação entre a resposta e as explicativas
 
@@ -334,9 +334,9 @@ dados %>%
   kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
 ```
 
-  * A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45);
-  * Sessões de tutoria têm correlação fraca (cerca de 0,15);
-  * Atividades extracurriculares (cerca de 0,06) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero;
+  * A frequência às aulas tem a maior correlação com a nota (cerca de 0,58), seguida pelas horas de estudo (cerca de 0,45).
+  * Sessões de tutoria têm correlação fraca (cerca de 0,15).
+  * Atividades extracurriculares (cerca de 0,06) e horas de sono (cerca de -0,02) têm correlação marginal próxima de zero.
   * A média da nota é ligeiramente maior entre quem participa de atividades extracurriculares (cerca de 0,5 ponto), diferença pequena frente ao desvio padrão (cerca de 3,9).
 
 ```{r dispersao-frequencia, echo=FALSE}
@@ -414,10 +414,10 @@ dados %>%
   theme_minimal(base_size = 12)
 ```
 
-  * As nuvens da nota contra a frequência e contra as horas de estudo acompanham uma reta crescente, mais nítida na frequência, com dispersão larga em cada valor;
-  * No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem;
-  * Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono;
-  * Para as sessões de tutoria há leve tendência de alta da mediana;
+  * As nuvens da nota contra a frequência e contra as horas de estudo acompanham uma reta crescente, mais nítida na frequência, com dispersão larga em cada valor.
+  * No indicador de atividades extracurriculares a reta é quase horizontal, e as medianas dos dois grupos quase coincidem.
+  * Nos boxplots, as medianas ficam quase estáveis entre os níveis de horas de sono.
+  * Para as sessões de tutoria há leve tendência de alta da mediana.
   * A associação marginal de sono e atividades extracurriculares com a resposta é fraca.
 
 ## Relações entre as variáveis explicativas
@@ -460,15 +460,267 @@ ggplot(cor_x_long, aes(var1, var2, fill = r)) +
   theme(axis.text.x = element_text(angle = 30, hjust = 1))
 ```
 
-  * As correlações entre as cinco explicativas, incluindo o indicador binário de atividades, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02);
+  * As correlações entre as cinco explicativas, incluindo o indicador binário de atividades, ficam todas próximas de zero (em módulo, no máximo cerca de 0,02).
   * No ajuste seguinte, a multicolinearidade deve ser pequena: cada variável traz informação quase independente das demais.
 
 ## Padrões que orientam o modelo
 
-  * A exploratória aponta uma especificação linear nas variáveis originais como ponto de partida;
-  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria;
-  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo: o efeito de cada uma, mantidas as demais constantes, ainda não foi estimado;
-  * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra;
-  * Horas de estudo, frequência, horas de sono, sessões de tutoria e o indicador de atividades são inteiros e entram no modelo como numéricos;
-  * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos);
+  * A exploratória aponta uma especificação linear nas variáveis originais como ponto de partida.
+  * Frequência às aulas e horas de estudo são as associações mais nítidas com a nota, seguidas pelas sessões de tutoria.
+  * Horas de sono e atividades extracurriculares têm associação marginal fraca, mas permanecem candidatas ao modelo: o efeito de cada uma, mantidas as demais constantes, ainda não foi estimado.
+  * A correlação quase nula entre as explicativas torna pouco provável que uma delas apenas repita a informação de outra.
+  * Horas de estudo, frequência, horas de sono, sessões de tutoria e o indicador de atividades são inteiros e entram no modelo como numéricos.
+  * A nota no exame concentra-se em torno de 67, com assimetria à direita e alguns valores altos, o que deve ser examinado na avaliação das suposições (normalidade e variância dos resíduos).
   * Seleção de variáveis, eventuais transformações ou interações e avaliação formal das suposições ficam para o ajuste do modelo.
+
+# Ajuste do modelo
+
+O ajuste segue dois passos: primeiro avalia-se se alguma transformação é necessária; depois uma seleção stepwise escolhe quais das cinco explicativas permanecem no modelo.
+
+## Modelo completo
+
+```{r modelo-completo}
+modelo_completo <- lm(
+  nota_exame ~ horas_estudo + frequencia + ativ_extracurriculares +
+    horas_sono + sessoes_tutoria,
+  data = dados
+)
+```
+
+## Necessidade de transformação
+
+### Linearidade das explicativas
+
+Se a relação com alguma explicativa fosse curva, a média dos resíduos deixaria de ficar em torno de zero ao longo dos valores dela. O gráfico mostra, em vermelho, o resíduo médio do modelo completo em cada valor das explicativas.
+
+```{r residuos-explicativas, fig.height=6, echo=FALSE}
+dados %>%
+  mutate(residuo = resid(modelo_completo)) %>%
+  select(residuo, all_of(explicativas)) %>%
+  pivot_longer(-residuo, names_to = "variavel", values_to = "valor") %>%
+  mutate(variavel = factor(variavel, levels = names(rotulos_pred), labels = rotulos_pred)) %>%
+  ggplot(aes(valor, residuo)) +
+  geom_point(alpha = 0.08, color = "#1a5276") +
+  geom_hline(yintercept = 0, linetype = "dashed") +
+  stat_summary(fun = mean, geom = "line", color = "#c0392b", linewidth = 0.7) +
+  stat_summary(fun = mean, geom = "point", color = "#c0392b", size = 1.3) +
+  coord_cartesian(ylim = c(-6, 6)) +
+  facet_wrap(~ variavel, scales = "free_x") +
+  labs(
+    title = "Resíduos do modelo completo por explicativa",
+    x = "Valor da explicativa",
+    y = "Resíduo"
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r curvatura-quadratica, echo=FALSE}
+fmt <- function(x, d = 2) format(round(x, d), decimal.mark = ",", nsmall = d)
+
+# Valor-p do termo quadrático de cada explicativa não binária, acrescentado ao modelo completo
+p_quad <- sapply(c("horas_estudo", "frequencia", "horas_sono", "sessoes_tutoria"), function(v) {
+  termo <- sprintf("I(%s^2)", v)
+  m <- update(modelo_completo, as.formula(paste(". ~ . +", termo)))
+  summary(m)$coefficients[termo, "Pr(>|t|)"]
+})
+```
+
+ O resíduo médio fica próximo de zero em todo o intervalo de cada explicativa, sem curvatura marcante que sugira alguma transformação.
+
+### Resíduos contra os valores ajustados e normalidade
+
+Os gráficos abaixo mostram os resíduos contra os valores ajustados, para verificar curvatura e variância não constante, e o QQ-plot, que compara os resíduos com a distribuição normal. Uma transformação da nota só se justificaria se esses gráficos mostrassem funil, curva ou assimetria geral da nuvem.
+
+```{r diagnostico-completo, fig.height=4.5, echo=FALSE}
+par(mfrow = c(1, 2))
+plot(modelo_completo, which = 1:2)
+par(mfrow = c(1, 1))
+```
+
+```{r residuos-extremos, echo=FALSE}
+rp <- rstandard(modelo_completo)
+n_extremos <- sum(abs(rp) > 3)
+n_extremos_pos <- sum(rp > 3)
+```
+
+  * Resíduos contra ajustados: a nuvem forma uma faixa horizontal de largura uniforme em torno de zero, sem formato de funil nem curvatura, ou seja, sem sinal de variância não constante ou de relação não linear e a média dos resíduos está próxima ed 0.
+  * QQ-plot: quase todos os pontos acompanham a reta da normal; a única irregularidade é um pequeno grupo na cauda direita, com `r n_extremos` estudantes (`r fmt(100 * n_extremos / nrow(dados), 1)`% do total) de resíduo padronizado de módulo maior que 3, sendo `r n_extremos_pos` com nota observada **acima** da previst.
+  * **Decisão:** manter a nota e as explicativas na escala original, com o modelo linear. Esse grupo isolado não é corrigido por uma transformação, que teria de ser muito forte e distorceria os demais estudantes, cujos resíduos já se comportam bem. Os `r n_extremos` casos permanecem na amostra (não há motivo para tratá-los como erro de registro, pois estão dentro da escala de 0 a 100), e a cauda pesada dos resíduos fica como limitação do ajuste.
+
+### Os casos extremos diferem dos demais?
+
+Para ver se os `r n_extremos` estudantes de resíduo extremo têm um perfil diferente nas cinco explicativas, comparam-se as médias dos dois grupos (extremos e demais) com o teste t de Welch. Como as variáveis têm escalas distintas, o gráfico mostra a diferença de médias (extremos − demais) dividida pelo desvio padrão de cada variável, o que permite comparar a magnitude entre elas. Cada ponto é a diferença estimada e a barra é o intervalo de confiança de 95%: se a barra cruza o zero, a diferença não é significativa.
+
+```{r comparacao-extremos, echo=FALSE}
+extremo <- abs(rp) > 3
+
+comparacao <- bind_rows(lapply(explicativas, function(v) {
+  x <- dados[[v]][extremo]
+  y <- dados[[v]][!extremo]
+  tt <- t.test(x, y)
+  dp <- sd(dados[[v]])
+  tibble(
+    variavel = v,
+    media_extremos = mean(x),
+    media_demais = mean(y),
+    dif = mean(x) - mean(y),
+    ic_inf = tt$conf.int[1],
+    ic_sup = tt$conf.int[2],
+    valor_p = tt$p.value,
+    dif_pad = (mean(x) - mean(y)) / dp,
+    ic_inf_pad = tt$conf.int[1] / dp,
+    ic_sup_pad = tt$conf.int[2] / dp
+  )
+}))
+```
+
+```{r grafico-ic-extremos, fig.height=3.8, echo=FALSE}
+comparacao %>%
+  mutate(variavel = factor(variavel, levels = rev(names(rotulos_pred)), labels = rev(rotulos_pred))) %>%
+  ggplot(aes(dif_pad, variavel)) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_pointrange(aes(xmin = ic_inf_pad, xmax = ic_sup_pad), color = "#1a5276") +
+  labs(
+    title = "Casos extremos X demais estudantes",
+    subtitle = "Diferença de médias dos dois grupos em desvios padrão, com IC de 95%",
+    x = "desvios padrão",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r tabela-extremos, echo=FALSE}
+comparacao %>%
+  mutate(variavel = rotulos_pred[variavel]) %>%
+  select(variavel, media_extremos, media_demais, dif, ic_inf, ic_sup, valor_p) %>%
+  kable(
+    digits = 3,
+    col.names = c(
+      "Explicativa", "Média dos extremos", "Média dos demais",
+      "Diferença", "IC inferior", "IC superior", "Valor-p"
+    )
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+  * Nenhuma das cinco explicativas difere de forma significativa entre os grupos: os valores-p vão de `r fmt(min(comparacao$valor_p))` a `r fmt(max(comparacao$valor_p))`, todos acima de 0,05, e todas as barras do gráfico cruzam o zero.
+  * Esses estudantes, portanto, não se distinguem dos demais pelas cinco variáveis do modelo, o que é coerente com o fato de o modelo não conseguir explicar a nota deles.
+
+## Seleção de variáveis (stepwise)
+
+O procedimento parte do modelo sem explicativas e, a cada passo, inclui a variável que mais reduz o AIC ou remove a que mais o reduz (direção `"both"`), parando quando nenhuma mudança melhora o critério.
+
+```{r stepwise}
+modelo_nulo <- lm(nota_exame ~ 1, data = dados)
+
+modelo_step <- step(
+  modelo_nulo,
+  scope = list(lower = modelo_nulo, upper = modelo_completo),
+  direction = "both",
+  trace = 0
+)
+```
+
+```{r stepwise-caminho, echo=FALSE}
+options(knitr.kable.NA = "—")
+
+modelo_step$anova %>%
+  as_tibble() %>%
+  mutate(Step = if_else(Step == "", "Modelo nulo", Step)) %>%
+  kable(
+    digits = 2,
+    caption = "Caminho do stepwise",
+    col.names = c("Passo", "gl", "Redução da soma de quadrados", "gl resid.", "Soma de quadrados resid.", "AIC")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r stepwise-resumo, echo=FALSE}
+termos_final <- attr(terms(modelo_step), "term.labels")
+excluidas <- setdiff(explicativas, termos_final)
+resumo_final <- summary(modelo_step)
+resumo_completo <- summary(modelo_completo)
+cf_sono <- resumo_completo$coefficients["horas_sono", ]
+```
+
+  * Entraram no modelo, nesta ordem: `r paste(tolower(rotulos_pred[sub("^\\+ ", "", modelo_step$anova$Step[-1])]), collapse = ", ")`.
+  * Ficou de fora: `r if (length(excluidas)) paste(tolower(rotulos_pred[excluidas]), collapse = ", ") else "nenhuma variável"`. No modelo completo, o coeficiente de horas de sono é `r fmt(cf_sono["Estimate"], 3)` (valor-p `r fmt(cf_sono["Pr(>|t|)"], 2)`), indistinguível de zero.
+
+## Modelo final
+
+```{r modelo-final, echo=FALSE}
+ic <- confint(modelo_step)
+cf <- resumo_final$coefficients
+
+nomes_termos <- c(
+  "(Intercept)" = "Intercepto",
+  horas_estudo = "Horas de estudo",
+  frequencia = "Frequência (%)",
+  ativ_extracurriculares = "Ativ. extracurriculares (0/1)",
+  horas_sono = "Horas de sono",
+  sessoes_tutoria = "Sessões de tutoria"
+)
+
+tibble(
+  termo = unname(nomes_termos[rownames(cf)]),
+  estimativa = cf[, "Estimate"],
+  ep = cf[, "Std. Error"],
+  ic_inf = ic[, 1],
+  ic_sup = ic[, 2],
+  valor_p = if_else(cf[, "Pr(>|t|)"] < 0.001, "< 0,001", fmt(cf[, "Pr(>|t|)"], 3))
+) %>%
+  kable(
+    digits = 3,
+    caption = "Coeficientes do modelo final (IC de 95%)",
+    col.names = c("Termo", "Estimativa", "Erro-padrão", "IC inferior", "IC superior", "Valor-p")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+```{r interpretacao, echo=FALSE}
+b <- coef(modelo_step)
+```
+
+  * O modelo explica `r fmt(100 * resumo_final$r.squared, 1)`% da variação da nota (R² ajustado de `r fmt(resumo_final$adj.r.squared, 3)`), com erro-padrão residual de `r fmt(resumo_final$sigma)` ponto.
+  * Mantidas as demais constantes, cada ponto percentual a mais de frequência está associado a `r fmt(b["frequencia"])` ponto a mais na nota; cada hora de estudo, a `r fmt(b["horas_estudo"])`; cada sessão de tutoria, a `r fmt(b["sessoes_tutoria"])`.
+  * Participar de atividades extracurriculares está associado a `r fmt(b["ativ_extracurriculares"])` ponto a mais, efeito pequeno diante do desvio padrão da nota.
+
+### Teste F global de significância
+
+O teste F verifica se o modelo, como um todo, explica a nota melhor do que um modelo sem explicativas (apenas a média). As hipóteses são:
+
+  * $H_0$: todos os coeficientes das explicativas do modelo final são iguais a zero (nenhuma delas está associada à nota).
+  * $H_1$: pelo menos um desses coeficientes é diferente de zero.
+
+
+
+```{r teste-f, echo=FALSE}
+gl_reg <- length(coef(modelo_step)) - 1
+gl_res <- df.residual(modelo_step)
+sq_reg <- sum((fitted(modelo_step) - mean(dados$nota_exame))^2)
+sq_res <- sum(resid(modelo_step)^2)
+qm_reg <- sq_reg / gl_reg
+qm_res <- sq_res / gl_res
+est_f <- qm_reg / qm_res
+p_f <- pf(est_f, gl_reg, gl_res, lower.tail = FALSE)
+p_f_texto <- if (p_f < 0.001) "< 0,001" else fmt(p_f, 3)
+
+tibble(
+  fonte = c("Regressão", "Resíduos", "Total"),
+  gl = c(gl_reg, gl_res, gl_reg + gl_res),
+  sq = c(sq_reg, sq_res, sq_reg + sq_res),
+  qm = c(qm_reg, qm_res, NA),
+  f = c(est_f, NA, NA),
+  valor_p = c(p_f_texto, NA, NA)
+) %>%
+  kable(
+    digits = 2,
+    caption = "Tabela ANOVA do modelo final e teste F global",
+    col.names = c("Fonte de variação", "gl", "Soma de quadrados", "Quadrado médio", "F", "Valor-p"),
+    format.args = list(big.mark = "")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+  * A estatística é F = `r fmt(est_f, 1)` com o valor-p de `r p_f_texto`. Rejeita-se $H_0$ ao nível de 5% : pelo menos uma das explicativas do modelo final está associada à nota, e o modelo explica significativamente mais do que a média sozinha.
+
