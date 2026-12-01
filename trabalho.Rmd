@@ -1077,3 +1077,409 @@ p_global_final <- p_valor_global(resumo_final)
 - O erro padrão residual é de aproximadamente `r formatC(resumo_final$sigma, format = "f", digits = 2, decimal.mark = ",")` pontos na escala da nota.
 
 A seleção é exploratória e os p-valores não incorporam sua incerteza. A escolha do modelo ainda depende da avaliação das suposições e das observações influentes.
+
+# Avaliação da adequação do modelo
+
+Nesta etapa verificamos se o modelo selecionado na seção 4 (`modelo_final`) satisfaz as suposições da regressão linear: linearidade, variância constante (homocedasticidade), normalidade e independência dos erros. Também identificamos observações que influenciam o ajuste de forma desproporcional. Para isso usamos o resíduo studentizado externamente (R-student).
+
+```{r diagnostico-base, echo=FALSE}
+fmt <- function(x, d = 2) formatC(x, format = "f", digits = d, decimal.mark = ",", big.mark = ".")
+
+nomes_expl <- names(rotulos_num)[-1]
+
+n_obs <- nobs(modelo_final)
+n_par <- length(coef(modelo_final))
+
+residuo <- resid(modelo_final)
+ajustado <- fitted(modelo_final)
+res_rs <- rstudent(modelo_final)
+alavanc <- hatvalues(modelo_final)
+dist_cook <- cooks.distance(modelo_final)
+
+extremo <- abs(res_rs) > 3
+n_extremos <- sum(extremo)
+```
+
+## Análise gráfica dos resíduos
+
+Os gráficos abaixo usam o resíduo R-student. Os `r n_extremos` estudantes com R-student acima de 3 em módulo aparecem em vermelho.
+
+```{r graficos-residuos, fig.height=4.5, echo=FALSE}
+cor_pontos <- ifelse(extremo, adjustcolor("#c0392b", 0.8), adjustcolor("#1a5276", 0.35))
+
+par(mfrow = c(1, 2))
+
+plot(
+  ajustado, res_rs,
+  col = cor_pontos, pch = 16, cex = 0.7,
+  xlab = "Valores ajustados", ylab = "Resíduo R-student",
+  main = "Resíduos versus valores ajustados"
+)
+abline(h = 0, lty = 2)
+
+q <- qqnorm(res_rs, plot.it = FALSE)
+plot(
+  q$x, q$y,
+  col = cor_pontos, pch = 16, cex = 0.7,
+  xlab = "Quantis teóricos da normal", ylab = "Resíduo R-student",
+  main = "Gráfico de probabilidade normal"
+)
+qqline(res_rs, lty = 2)
+
+par(mfrow = c(1, 1))
+```
+
+- Resíduos versus valores ajustados: a nuvem forma uma faixa horizontal em torno de zero, sem curvatura nem formato de funil, o que indica forma linear adequada e variância constante. Os pontos isolados no topo são os `r n_extremos` estudantes de R-student acima de 3.
+- Gráfico de probabilidade normal: os pontos acompanham a reta na maior parte da amostra. O desvio aparece apenas na cauda direita, onde um pequeno grupo de resíduos muito grandes se afasta da reta, o que indica observações discrepantes e não uma falta de normalidade em toda a amostra.
+- Em resumo, os gráficos não indicam violação da linearidade nem da variância constante, e a normalidade é prejudicada apenas pelos `r n_extremos` casos extremos, analisados a seguir.
+
+## Observações com resíduos extremos
+
+Os `r n_extremos` estudantes com R-student acima de 3 em módulo (`r fmt(100 * n_extremos / n_obs)`% da amostra) concentram o único problema encontrado na análise gráfica.
+
+```{r perfil-extremos, echo=FALSE}
+nota_ext <- dados$nota_exame[extremo]
+n_extremos_pos <- sum(res_rs > 3)
+```
+
+- Todos os `r n_extremos_pos` têm resíduo positivo: a nota observada é bem maior que a prevista pelo modelo. As notas desses estudantes vão de `r min(nota_ext)` a `r max(nota_ext)` (média de `r fmt(mean(nota_ext), 1)`), enquanto a nota prevista média é `r fmt(mean(ajustado[extremo]), 1)`.
+- As notas estão dentro da escala de 0 a 100, portanto não há razão para tratá-las como erro de registro, como foi feito com a nota acima de 100 na seção 2.
+
+Para investigar se esses estudantes têm um perfil diferente nas explicativas, comparamos as médias dos dois grupos (extremos e demais) com o teste t de Welch. Como as variáveis têm escalas distintas, o gráfico mostra a diferença de médias (extremos − demais) dividida pelo desvio padrão de cada variável; para as variáveis binárias, a diferença de médias é a diferença de proporções. Cada ponto é a diferença estimada e a barra é o intervalo de confiança de 95%: se a barra cruza o zero, a diferença não é significativa.
+
+```{r comparacao-extremos, echo=FALSE}
+comparacao <- bind_rows(lapply(nomes_expl, function(v) {
+  x <- dados[[v]][extremo]
+  y <- dados[[v]][!extremo]
+  tt <- t.test(x, y)
+  dp <- sd(dados[[v]])
+  tibble(
+    variavel = v,
+    media_extremos = mean(x),
+    media_demais = mean(y),
+    dif = mean(x) - mean(y),
+    ic_inf = tt$conf.int[1],
+    ic_sup = tt$conf.int[2],
+    valor_p = tt$p.value,
+    dif_pad = dif / dp,
+    ic_inf_pad = ic_inf / dp,
+    ic_sup_pad = ic_sup / dp
+  )
+}))
+```
+
+```{r grafico-ic-extremos, fig.height=4, echo=FALSE}
+comparacao %>%
+  mutate(variavel = factor(variavel, levels = rev(nomes_expl), labels = rev(rotulos_num[nomes_expl]))) %>%
+  ggplot(aes(dif_pad, variavel)) +
+  geom_vline(xintercept = 0, linetype = "dashed") +
+  geom_pointrange(aes(xmin = ic_inf_pad, xmax = ic_sup_pad), color = "#1a5276") +
+  labs(
+    title = "Casos extremos e demais estudantes",
+    subtitle = "Diferença de médias dos dois grupos em desvios padrão, com IC de 95%",
+    x = "Diferença em desvios padrão (extremos − demais)",
+    y = NULL
+  ) +
+  theme_minimal(base_size = 12)
+```
+
+```{r tabela-extremos, echo=FALSE}
+comparacao %>%
+  mutate(variavel = rotulos_num[variavel]) %>%
+  select(variavel, media_extremos, media_demais, dif, ic_inf, ic_sup, valor_p) %>%
+  kable(
+    digits = 3,
+    format.args = list(decimal.mark = ","),
+    caption = "Explicativas nos casos extremos e nos demais estudantes",
+    col.names = c(
+      "Explicativa", "Média dos extremos", "Média dos demais",
+      "Diferença", "IC inferior", "IC superior", "p-valor"
+    )
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+- Nenhuma das explicativas difere de forma significativa entre os grupos: os p-valores vão de `r fmt(min(comparacao$valor_p))` a `r fmt(max(comparacao$valor_p))`, todos acima de 0,05, e todas as barras do gráfico cruzam o zero.
+- Esses estudantes, portanto, não se distinguem dos demais pelas variáveis disponíveis, o que é coerente com o fato de o modelo não explicar a nota deles. Isso sugere que o desempenho acima do previsto se deve a fatores que não estão no modelo.
+
+## Observações influentes
+
+Uma observação é influente quando sua inclusão ou exclusão provoca mudanças relevantes no ajuste. Usamos quatro medidas, com $p$ igual ao número de parâmetros do modelo (`r n_par`, incluindo o intercepto) e $n$ ao número de observações:
+
+- Alavancagem $h_{ii}$: mede o quanto os valores das explicativas da observação se afastam do conjunto; referência $2p/n$.
+- Distância de Cook $D_i$: mede o efeito da observação sobre todos os valores ajustados; referência $D_i > 1$.
+- DFFITS: variação do valor ajustado da própria observação ao retirá-la, em desvios padrão; referência $2\sqrt{p/n}$.
+- DFBETAS: variação de cada coeficiente ao retirar a observação, em erros padrão; referência $2/\sqrt{n}$ para cada coeficiente.
+
+Adotamos como critério de observação influente a distância de Cook maior que 1. Os demais limites são referências para investigar as observações, e não regras absolutas.
+
+```{r influencia, echo=FALSE}
+dffits_obs <- dffits(modelo_final)
+dfbetas_obs <- dfbetas(modelo_final)
+
+corte_h <- 2 * n_par / n_obs
+corte_cook <- 1
+corte_dffits <- 2 * sqrt(n_par / n_obs)
+corte_dfbetas <- 2 / sqrt(n_obs)
+
+tab_influencia <- tibble(
+  medida = c("Alavancagem", "Distância de Cook", "DFFITS", "DFBETAS (algum coeficiente)"),
+  corte = c(fmt(corte_h, 4), "1", fmt(corte_dffits, 4), fmt(corte_dfbetas, 4)),
+  acima = c(
+    sum(alavanc > corte_h),
+    sum(dist_cook > corte_cook),
+    sum(abs(dffits_obs) > corte_dffits),
+    sum(apply(abs(dfbetas_obs) > corte_dfbetas, 1, any))
+  ),
+  maximo = c(
+    max(alavanc), max(dist_cook), max(abs(dffits_obs)), max(abs(dfbetas_obs))
+  )
+)
+
+tab_influencia %>%
+  mutate(
+    acima = paste0(fmt(acima, 0), " (", fmt(100 * acima / n_obs, 1), "%)"),
+    maximo = fmt(maximo, 4)
+  ) %>%
+  kable(
+    caption = "Medidas de influência do modelo selecionado",
+    col.names = c("Medida", "Valor de referência", "Observações acima da referência", "Maior valor"),
+    align = "lrrr"
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+
+n_alav <- sum(alavanc > corte_h)
+n_alav_ext <- sum(alavanc > corte_h & extremo)
+n_dffits <- sum(abs(dffits_obs) > corte_dffits)
+n_dffits_ext <- sum(abs(dffits_obs) > corte_dffits & extremo)
+```
+
+```{r grafico-cook, fig.height=4, echo=FALSE}
+tibble(indice = seq_len(n_obs), cook = dist_cook, extremo = extremo) %>%
+  ggplot(aes(indice, cook, color = extremo)) +
+  geom_point(alpha = 0.6, size = 1) +
+  geom_hline(yintercept = corte_cook, linetype = "dashed") +
+  coord_cartesian(ylim = c(0, 1.05)) +
+  scale_color_manual(
+    values = c("FALSE" = "#1a5276", "TRUE" = "#c0392b"),
+    labels = c("FALSE" = "Demais", "TRUE" = "Resíduo extremo"),
+    name = NULL
+  ) +
+  labs(
+    title = "Distância de Cook por observação",
+    subtitle = "A linha tracejada marca o critério adotado, D > 1",
+    x = "Observação (linha dos dados tratados)",
+    y = "Distância de Cook"
+  ) +
+  theme_minimal(base_size = 12) +
+  theme(legend.position = "bottom")
+```
+
+```{r maiores-influentes, echo=FALSE}
+maiores <- order(dist_cook, decreasing = TRUE)[1:5]
+
+tibble(
+  obs = maiores,
+  nota = dados$nota_exame[maiores],
+  prevista = ajustado[maiores],
+  res = res_rs[maiores],
+  h = alavanc[maiores],
+  d = dist_cook[maiores]
+) %>%
+  mutate(
+    prevista = fmt(prevista, 1),
+    res = fmt(res),
+    h = fmt(h, 4),
+    d = fmt(d, 4)
+  ) %>%
+  kable(
+    caption = "As cinco observações de maior distância de Cook",
+    col.names = c(
+      "Linha", "Nota observada", "Nota prevista",
+      "Resíduo R-student", "Alavancagem", "Distância de Cook"
+    ),
+    align = "rrrrrr"
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+- Nenhuma observação é influente pelo critério adotado: o maior valor da distância de Cook é `r fmt(max(dist_cook), 4)`, muito abaixo de 1, e nenhum DFBETAS chega a 1 (máximo de `r fmt(max(abs(dfbetas_obs)))`). Portanto, nenhuma observação isolada altera o ajuste de forma relevante.
+- Os limites de DFFITS e de DFBETAS apontam observações a investigar. Dos `r n_dffits` estudantes acima do limite de DFFITS, `r n_dffits_ext` são os de resíduo extremo; as cinco observações de maior distância de Cook, na tabela, têm R-student de pelo menos `r fmt(min(res_rs[maiores]), 1)`, mas alavancagem de no máximo `r fmt(max(alavanc[maiores]), 4)`.
+- A alavancagem é pequena para todos: o maior valor é `r fmt(max(alavanc), 4)`, para uma média de `r fmt(n_par / n_obs, 4)`. Das `r n_alav` observações acima de $2p/n$, apenas `r n_alav_ext` tem resíduo extremo. A influência dos casos extremos vem do tamanho do resíduo, não de valores atípicos das explicativas.
+
+## Efeito dos casos extremos sobre o modelo
+
+Para ver se as conclusões dependem dos `r n_extremos` casos extremos, reajustamos o modelo sem eles e comparamos os coeficientes.
+
+```{r sensibilidade, echo=FALSE}
+modelo_sem_ext <- update(modelo_final, data = dados[!extremo, ])
+
+tab_sens <- tibble(
+  termo = c("Intercepto", rotulos_num[names(coef(modelo_final))[-1]]),
+  completo = coef(modelo_final),
+  sem_ext = coef(modelo_sem_ext),
+  var_ext = 100 * (coef(modelo_sem_ext) / coef(modelo_final) - 1)
+)
+
+tab_sens %>%
+  kable(
+    digits = c(0, 4, 4, 1),
+    format.args = list(decimal.mark = ","),
+    caption = "Coeficientes com todas as observações e sem os casos extremos",
+    col.names = c("Coeficiente", "Todas as observações", "Sem extremos", "Variação (%)")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+
+res_final <- summary(modelo_final)
+res_sem_ext <- summary(modelo_sem_ext)
+eh_ativ <- tab_sens$termo == "Atividades extracurriculares (0/1)"
+var_max_sem_ativ <- max(abs(tab_sens$var_ext[!eh_ativ & tab_sens$termo != "Intercepto"]))
+parcela_sqres <- 100 * sum(residuo[extremo]^2) / sum(residuo^2)
+```
+
+- Os coeficientes mudam pouco: no máximo `r fmt(var_max_sem_ativ, 1)`%, exceto o de atividades extracurriculares (`r fmt(tab_sens$var_ext[eh_ativ], 1)`%), que mantém o sinal e continua significativo.
+- O $R^2_{aj}$ passa de `r fmt(res_final$adj.r.squared, 3)` para `r fmt(res_sem_ext$adj.r.squared, 3)`, porque esses estudantes respondem por `r fmt(parcela_sqres, 1)`% da soma de quadrados dos resíduos.
+
+**Decisão:** mantemos o modelo da seção 4.7, ajustado com todas as observações.
+
+- Os gráficos de resíduos não indicam necessidade de transformar variáveis nem de incluir outros termos.
+- Nenhuma observação é influente (D < 1) e os coeficientes são estáveis sem os casos extremos.
+- Os casos extremos são observações válidas, com notas dentro da escala, e não devem ser descartadas apenas para melhorar o ajuste.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# Inferência e Interpretação dos Resultados
+
+Para avaliar a significância estatística individual de cada variável explicativa no modelo final, realizaram-se testes $t$ bilaterais ($H_0: \beta_j = 0$ versus $H_1: \beta_j \neq 0$) e calcularam-se os intervalos de confiança de 95% para os parâmetros.
+
+## Inferência sobre os Parâmetros
+
+```{r inferencia_parametros, echo=FALSE, message=FALSE, warning=FALSE}
+resumo_coef <- summary(modelo_final)$coefficients
+ic_coef <- confint(modelo_final, level = 0.95)
+
+tab_inf <- tibble(
+  termo = c("Intercepto", rotulos_num[names(coef(modelo_final))[-1]]),
+  est = resumo_coef[, 1],
+  ep = resumo_coef[, 2],
+  t_val = resumo_coef[, 3],
+  p_val = ifelse(resumo_coef[, 4] < 0.0001, "< 0,0001", fmt(resumo_coef[, 4], 4)),
+  ic_inf = ic_coef[, 1],
+  ic_sup = ic_coef[, 2]
+)
+
+tab_inf %>%
+  kable(
+    digits = c(0, 4, 4, 4, 0, 4, 4),
+    format.args = list(decimal.mark = ","),
+    align = "lrrrrrr",
+    caption = "Estimativas, testes t individuais e intervalos de confiança (95%) para os parâmetros do modelo",
+    col.names = c("Parâmetro", "Estimativa", "Erro Padrão", "Estatística t", "p-valor", "IC 2,5%", "IC 97,5%")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+
+* **Significância estatística:** Ao nível de significância de 5%, todos os parâmetros do modelo são estatisticamente significativos ($p < 0,0001$), rejeitando-se a hipótese nula de que os coeficientes sejam iguais a zero.
+* **Consistência dos intervalos de confiança:** Nenhum dos intervalos de confiança de 95% contém o valor zero, confirmando que todas as variáveis explicativas selecionadas contribuem de forma relevante para explicar a variável resposta.
+* **Precisão das estimativas:** Os erros padrão são reduzidos em relação às magnitudes dos coeficientes estimados (especialmente para frequência, horas de estudo e sessões de tutoria), resultando em intervalos de confiança estreitos e alta precisão inferencial.
+
+
+
+## Interpretação dos Coeficientes
+
+A interpretação dos coeficientes estimados $\hat{\beta}_j$ do modelo final é realizada sob a ótica do efeito *ceteris paribus*, ou seja, avaliando o impacto unitário de uma variável explicativa sobre a nota final, mantendo todas as demais variáveis constantes no modelo.
+
+* **Intercepto ($\hat{\beta}_0 = 43,4130$):** Representa o valor esperado para a nota do estudante quando todas as variáveis explicativas quantitativas forem iguais a zero e considerando a categoria de referência para as variáveis binárias.
+* **Horas de estudo ($\hat{\beta}_1 = 0,2947$):** Mantendo constantes a frequência, a participação em tutoria, atividades extracurriculares e o acesso a recursos, para cada **1 hora a mais de estudo por semana**, espera-se que a nota do aluno aumente, em média, **0,2947 pontos**.
+* **Frequência ($\hat{\beta}_2 = 0,1968$):** Mantendo as demais variáveis constantes, um acréscimo de **1% na frequência às aulas** está associado a um incremento médio de **0,1968 pontos** na nota do estudante.
+* **Atividades extracurriculares ($\hat{\beta}_3 = 0,5445$):** Estudantes que participam de atividades extracurriculares tendem a apresentar, em média, uma nota **0,5445 pontos maior** em comparação aos que não participam, ceteris paribus.
+* **Sessões de tutoria ($\hat{\beta}_4 = 0,4856$):** Cada **sessão adicional de tutoria** frequentada pelo aluno eleva a nota esperada em média **0,4856 pontos**, controlando-se os demais fatores.
+* **Acesso a recursos (Médio vs. Baixo):** Alunos com acesso a recursos de nível médio apresentam, em média, notas **1,0704 pontos superiores** àqueles com acesso baixo/referência, mantendo os demais fatores constantes.
+* **Acesso a recursos (Alto vs. Baixo):** Alunos com acesso a recursos de nível alto apresentam um incremento médio de **2,0332 pontos** em relação à categoria de referência, ceteris paribus.
+
+
+## Intervalo de Predição
+Para ilustrar a utilidade preditiva do modelo, realizamos a predição para um novo estudante com o seguinte perfil típico: 10 horas de estudo semanais, 85% de frequência, participação em atividades extracurriculares 1, 2 sessões de tutoria e acesso a recursos de nível médio.
+
+```{r predicao, echo=FALSE, message=FALSE, warning=FALSE}
+novo_aluno <- data.frame(
+  horas_estudo = 10,
+  frequencia = 85,
+  ativ_extracurriculares = 1,
+  sessoes_tutoria = 2,
+  acesso_medio = 1,
+  acesso_alto = 0
+)
+
+pred <- predict(modelo_final, newdata = novo_aluno, interval = "prediction", level = 0.95)
+pred_fmt <- formatC(pred, format = "f", digits = 2, decimal.mark = ",")
+
+tab_pred <- tibble(
+  Cenario = "Estudante",
+  Previsto = pred_fmt[1],
+  IC_Inf = pred_fmt[2],
+  IC_Sup = pred_fmt[3]
+)
+
+tab_pred %>%
+  kable(
+    align = "lrrr",
+    caption = "Predição pontual e intervalo de predição (95%) para uma nova observação",
+    col.names = c("Perfil do Estudante", "Nota Prevista", "Limite Inferior", "Limite Superior")
+  ) %>%
+  kable_styling(bootstrap_options = c("striped", "hover"), full_width = FALSE)
+```
+
+* **Valor previsto:** O modelo estima uma nota pontual de `r pred_fmt[1]` pontos para este perfil de estudante.
+* **Intervalo de Predição (95%):** O intervalo gerado varia de `r pred_fmt[2]` a `r pred_fmt[3]` pontos. Isso significa que temos 95% de confiança de que a nota real de um novo aluno com essas características específicas estará contida nessa faixa.
+
+## Discussão, Relevância e Limitações
+
+* **Relevância prática dos resultados:** Os achados indicam que o desempenho dos estudantes no exame é impulsionado de forma consistente tanto pelo esforço acadêmico direto (horas de estudo e frequência às aulas) quanto pelo suporte pedagógico (sessões de tutoria e acesso a recursos). Do ponto de vista prático, esses resultados mostram que políticas institucionais voltadas a melhorar a frequência e ampliar o acesso a materiais de apoio trazem retornos diretos e mensuráveis nas notas dos alunos.
+* **Limitações da análise:** O modelo assume uma estrutura linear e aditiva entre os preditores e a nota final. Além disso, a análise evidenciou a presença de 49 casos extremos (estudantes com notas reais bem acima das previstas pelo modelo, mesmo após o controle de todas as variáveis disponíveis), o que sugere que o desempenho excepcional desses alunos depende de fatores não capturados pelo conjunto de dados original — como motivação pessoal, histórico escolar prévio ou facilidade individual de aprendizado.
+
+##  Conclusões e Trabalhos Futuros
+
+* **Conclusões centrais:** O modelo selecionado pelo método *Backward* (composto por seis variáveis explicativas e o intercepto) mostrou-se adequado e parcimonioso. Após a validação na etapa de diagnósticos (que confirmou a estabilidade dos coeficientes e a ausência de multicolinearidade problemática ou influência excessiva de observações isoladas), conclui-se que o conjunto de preditores explica cerca de 60,5% da variabilidade das notas, com alta significância estatística individual para todos os parâmetros mantidos.
+* **Investigações futuras:** Para desdobramentos futuros, sugere-se a investigação de possíveis termos de interação entre as horas de estudo e o nível de acesso a recursos, bem como a coleta de variáveis qualitativas adicionais (como perfil socioeconômico e hábitos de sono mais detalhados) para tentar explicar a parcela de desempenho dos estudantes que se manteve acima da previsão do modelo linear atual.
